@@ -1,4 +1,4 @@
-# Oto Galeri Pro v2.0
+# Oto Galeri Pro v2.1
 
 Oto galeriler için **internetsiz çalışan**, **şifre korumalı** bir Windows masaüstü programı. Araç stoğu, fotoğraflar, ekspertiz, masraf ve kâr takibi, araca özel satış sözleşmesi ve otomatik yedekleme içerir.
 
@@ -8,7 +8,7 @@ Oto galeriler için **internetsiz çalışan**, **şifre korumalı** bir Windows
 
 1. [python.org](https://www.python.org/downloads/) adresinden **Python 3.12**'yi kurun. Kurulumda **"Add Python to PATH"** kutusunu işaretleyin.
 2. Bu klasörde **`build_exe.bat`** dosyasına çift tıklayın. Inno Setup bilgisayarda yoksa script onu da otomatik kurar.
-3. İşlem bittiğinde **`Kurulum\OtoGaleriPro_Kurulum_2.0.exe`** dosyası oluşur.
+3. İşlem bittiğinde **`Kurulum\OtoGaleriPro_Kurulum_2.1.exe`** dosyası oluşur.
 4. Bu dosyayı istediğiniz bilgisayarda çalıştırın: **İleri → İleri → Kur**. Masaüstü ve Başlat menüsü kısayolları oluşur, program "Programlar ve Özellikler" listesinden kaldırılabilir.
 
 > **GitHub ile otomatik oluşturma:** Proje bir GitHub deposuna yüklenirse `.github/workflows/windows-kurulum.yml` dosyası kurulum dosyasını otomatik üretir (Actions → Windows Kurulum Dosyasi → Artifacts).
@@ -39,6 +39,8 @@ Oto galeriler için **internetsiz çalışan**, **şifre korumalı** bir Windows
 3. Sözleşmeye **yalnızca o aracın bilgileri** otomatik olarak gelir: plaka, şasi, motor no, km, hasar ve ekspertiz durumu, bedel (rakam ve yazıyla), takas, kalan ödeme ve teslim tarihi.
 4. Soldaki alanlarda yaptığınız değişiklikler sağdaki önizlemede anında görünür.
 5. **PDF Olarak Kaydet** veya **Yazdır** seçeneğini kullanın. Sözleşme otomatik olarak numaralanır (örnek: `2026-0001`) ve arşive kaydedilir.
+
+**Logo:** Ayarlar > Galeri Bilgileri > **Galeri Logosu** bölümünden logo seçebilir, kaldırabilir veya varsayılana dönebilirsiniz. Logo yan menüde, giriş ekranında, sözleşmede ve bilgi kartında görünür.
 
 Galeri unvanı, vergi no, adres, IBAN ve yetki belgesi no gibi bilgileri **Ayarlar > Galeri Bilgileri** bölümüne bir kez girmeniz yeterlidir. Sözleşme maddeleri ve yetkili mahkeme **Ayarlar > Sözleşme Şablonu** bölümünden düzenlenir.
 

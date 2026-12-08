@@ -37,6 +37,26 @@ def _tablo(satirlar, sutun=4, etiket_genislik=None):
     return h + "</table>"
 
 
+def _logo_olcu(g: dict, yuk: int = 62, maks_gen: int = 190):
+    uri, (w, h) = g["_logo"]
+    gen = int(yuk * w / max(h, 1))
+    if gen > maks_gen:
+        gen, yuk = maks_gen, int(maks_gen * h / max(w, 1))
+    return uri, gen, yuk
+
+
+def logo_img_gen(g: dict) -> int:
+    return _logo_olcu(g)[1] if g.get("_logo") else 0
+
+
+def logo_img(g: dict) -> str:
+    """Belge başlığı için logo <img> etiketi (logo yoksa boş)."""
+    if not g.get("_logo"):
+        return ""
+    uri, gen, yuk = _logo_olcu(g)
+    return f'<img src="{uri}" width="{gen}" height="{yuk}">'
+
+
 def sozlesme_html(g: dict, a: dict, s: dict, sablon: str = None) -> str:
     """g: galeri bilgileri, a: araç kaydı, s: sözleşme formu değerleri."""
     sablon = sablon or VARSAYILAN_SOZLESME_MADDELERI
@@ -56,11 +76,12 @@ def sozlesme_html(g: dict, a: dict, s: dict, sablon: str = None) -> str:
         f"Yetki Belgesi: {g['galeri_yetki_no']}" if g.get("galeri_yetki_no") else ""] if x)
     h = f"""<html><body style="font-size:9pt; color:#0f172a;">
 <table width="100%" cellspacing="0" cellpadding="0"><tr>
-<td width="65%"><span style="font-size:15pt; font-weight:bold; color:{KOYU};">{html.escape(g.get('galeri_adi') or satici)}</span><br>
+{('<td width="' + str(logo_img_gen(g) + 14) + '" valign="middle">' + logo_img(g) + '</td>') if g.get('_logo') else ''}
+<td valign="middle"><span style="font-size:15pt; font-weight:bold; color:{KOYU};">{html.escape(g.get('galeri_adi') or satici)}</span><br>
 <span style="font-size:8pt; color:#475569;">{html.escape(satici if g.get('galeri_unvan') else '')}</span><br>
 <span style="font-size:8pt; color:#475569;">{html.escape(alt_bilgi)}</span><br>
 <span style="font-size:8pt; color:#475569;">{html.escape(resmi)}</span></td>
-<td width="35%" align="right" style="font-size:9pt;">
+<td width="150" align="right" valign="middle" style="font-size:9pt; white-space:nowrap;">
 <span style="color:#475569;">Sözleşme No</span><br><span style="font-size:13pt; font-weight:bold; color:{KOYU};">{e(s.get('no'))}</span><br>
 <span style="color:#475569;">Tarih:</span> <b>{e(s.get('tarih'))}</b></td></tr></table>
 <hr style="height:2px; background-color:{KOYU}; border:none;">
@@ -179,9 +200,9 @@ def bilgi_karti_html(g: dict, a: dict, fotolar, alan_goster) -> str:
     iletisim = " • ".join(x for x in [g.get("galeri_tel"), g.get("galeri_adres"), g.get("galeri_web")] if x)
     fiyat = para(a.get("istenen_fiyat"), "Fiyat için arayınız")
     h = f"""<html><body style="font-size:9.5pt; color:#0f172a;">
-<table width="100%"><tr><td><span style="font-size:15pt; font-weight:bold; color:{KOYU};">{html.escape(g.get('galeri_adi') or '')}</span><br>
+<table width="100%"><tr>{('<td valign="middle" style="padding-right:12px;">' + logo_img(g) + '</td>') if g.get('_logo') else ''}<td valign="middle"><span style="font-size:15pt; font-weight:bold; color:{KOYU};">{html.escape(g.get('galeri_adi') or '')}</span><br>
 <span style="font-size:8pt; color:#64748b;">{html.escape(iletisim)}</span></td>
-<td align="right" style="color:#64748b;">{date.today():%d.%m.%Y}</td></tr></table>
+<td align="right" valign="middle" style="color:#64748b;">{date.today():%d.%m.%Y}</td></tr></table>
 <hr style="height:2px; background-color:#2563eb; border:none;">
 <p style="font-size:17pt; font-weight:bold; margin-bottom:0;">{html.escape(arac_basligi(a))}</p>
 <p style="font-size:20pt; font-weight:bold; color:#2563eb; margin-top:2px;">{html.escape(fiyat)}</p>"""

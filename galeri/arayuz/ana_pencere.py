@@ -20,6 +20,8 @@ from .arac_detay import AracDetay, alan_goster
 from .arac_formu import AracFormu
 from .araclar import AraclarSayfasi
 from .ayarlar import AyarlarSayfasi
+from ..logo import logo_zeminli
+from .bilesenler import logo_pixmap
 from .bilesenler import bildirim, etiket, hata, soru
 from .giris import GirisPenceresi
 from .panel import PanelSayfasi
@@ -124,12 +126,18 @@ class AnaPencere(QMainWindow):
         v = QVBoxLayout(y)
         v.setContentsMargins(14, 22, 14, 18)
         v.setSpacing(3)
+        # Galeri logosu (Ayarlar > Galeri Bilgileri'nden değiştirilir / kaldırılır)
+        self.logo_kart = QLabel()
+        self.logo_kart.setObjectName("LogoKart")
+        self.logo_kart.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.logo_kart.setFixedHeight(104)
+        v.addWidget(self.logo_kart)
         lh = QHBoxLayout()
         lh.setContentsMargins(8, 0, 0, 0)
-        logo = QLabel()
-        logo.setPixmap(QPixmap(str(kaynak("galeri.png"))).scaled(38, 38, Qt.AspectRatioMode.KeepAspectRatio,
-                                                                  Qt.TransformationMode.SmoothTransformation))
-        lh.addWidget(logo)
+        self.l_uyg_ikon = QLabel()
+        self.l_uyg_ikon.setPixmap(QPixmap(str(kaynak("galeri.png"))).scaled(
+            38, 38, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        lh.addWidget(self.l_uyg_ikon)
         lv = QVBoxLayout()
         lv.setSpacing(0)
         self.l_logo = etiket("", "Logo")
@@ -201,6 +209,17 @@ class AnaPencere(QMainWindow):
         self.setWindowTitle(f"{ad} — {APP_NAME}")
         self.l_logo.setText(ad if len(ad) <= 18 else ad[:17] + "…")
         self.l_logo.setToolTip(ad)
+        self.logo_guncelle()
+
+    def logo_guncelle(self):
+        pm = logo_pixmap(self.db, 226, 96, self.devicePixelRatioF())
+        self.logo_kart.setVisible(pm is not None)
+        self.l_uyg_ikon.setVisible(pm is None)
+        if pm is not None:
+            self.logo_kart.setPixmap(pm)
+            self.logo_kart.setProperty("zeminli", logo_zeminli(self.db))
+            self.logo_kart.style().unpolish(self.logo_kart)
+            self.logo_kart.style().polish(self.logo_kart)
 
     # ── veri ──
     def veri_degisti(self):

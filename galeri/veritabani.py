@@ -70,7 +70,12 @@ class Veritabani:
         self.con.commit()
 
     def galeri_bilgileri(self) -> dict:
-        return {r[0]: r[1] for r in self.con.execute("SELECT anahtar, deger FROM ayarlar WHERE anahtar LIKE 'galeri_%'")}
+        from .logo import logo_boyut, logo_yolu
+        g = {r[0]: r[1] for r in self.con.execute("SELECT anahtar, deger FROM ayarlar WHERE anahtar LIKE 'galeri_%'")}
+        yol, boyut = logo_yolu(self), logo_boyut(self)
+        if yol and boyut:
+            g["_logo"] = (yol.as_uri(), boyut)
+        return g
 
     # ── araçlar ───────────────────────────────────────────────────────
     _SORGU = """SELECT a.*,

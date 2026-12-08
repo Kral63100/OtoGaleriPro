@@ -725,3 +725,20 @@ class FotoGaleri(QWidget):
         d.resize(self.window().size())
         d.showMaximized()
         d.exec()
+
+
+def logo_pixmap(db, gen, yuk, dpr=1.0):
+    """Galeri logosunu kutuya sığacak şekilde (oran korunarak, yüksek çözünürlüklü) döndürür. Logo yoksa None."""
+    from ..logo import logo_yolu
+    yol = logo_yolu(db)
+    if not yol:
+        return None
+    img = QImage(str(yol))
+    if img.isNull():
+        return None
+    dpr = max(dpr, 1.0)
+    img = img.scaled(int(gen * dpr), int(yuk * dpr), Qt.AspectRatioMode.KeepAspectRatio,
+                     Qt.TransformationMode.SmoothTransformation)
+    pm = QPixmap.fromImage(img)
+    pm.setDevicePixelRatio(dpr)
+    return pm

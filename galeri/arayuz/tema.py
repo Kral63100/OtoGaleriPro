@@ -102,6 +102,10 @@ QToolTip {{ background: {R['yazi']}; color: white; border: none; padding: 6px 8p
 #YanMenu {{ background: {R['yan']}; }}
 #YanMenu QLabel {{ color: #cbd5e1; background: transparent; }}
 #Logo {{ font-size: 14pt; font-weight: 700; color: white; }}
+#LogoKart {{ background: transparent; border-radius: 12px; padding: 4px; }}
+#LogoKart[zeminli="true"] {{ background: white; padding: 8px; }}
+#LogoOnizleme {{ background: #f8fafc; border: 1px dashed {R['kenar2']}; border-radius: 10px; }}
+#LogoOnizlemeKoyu {{ background: {R['yan']}; border-radius: 10px; }}
 #LogoAlt {{ font-size: 8pt; color: #64748b; }}
 #MenuBaslik {{ font-size: 7.5pt; font-weight: 700; color: #475569; letter-spacing: 1px; padding: 14px 14px 4px 14px; }}
 QPushButton#NavBtn {{ text-align: left; padding: 10px 14px; border: none; border-radius: 9px;

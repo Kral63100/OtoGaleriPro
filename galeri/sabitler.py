@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Oto Galeri Pro"
-APP_VERSION = "2.0"
+APP_VERSION = "2.1"
 
 
 # ── Klasörler ─────────────────────────────────────────────────────────
@@ -49,6 +49,7 @@ DB_YOLU = VERI / "galeri.db"
 FOTO = VERI / "fotograflar"
 CIKTI = VERI / "ciktilar"
 SOZLESME_KLASORU = VERI / "sozlesmeler"
+LOGO_YOLU = VERI / "logo.png"
 for _d in (FOTO, CIKTI, SOZLESME_KLASORU):
     _d.mkdir(parents=True, exist_ok=True)
 

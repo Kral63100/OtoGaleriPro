@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, 
 
 from ..sabitler import APP_NAME, APP_VERSION, R, kaynak
 from ..yardimci import kod_normalize, kurtarma_kodu_uret, sifre_dogru, sifre_hash
+from ..logo import logo_zeminli
+from .bilesenler import logo_pixmap
 from .bilesenler import buton, etiket, golge, hata, bilgi
 from .tema import ikon, ikon_pixmap
 
@@ -18,14 +20,24 @@ MAKS_DENEME = 5
 class _MarkaPaneli(QWidget):
     """Sol taraftaki koyu, degrade marka alanı."""
 
-    def __init__(self, galeri_adi, parent=None):
+    def __init__(self, db, parent=None):
         super().__init__(parent)
+        galeri_adi = db.ayar("galeri_adi")
         self.setFixedWidth(380)
         v = QVBoxLayout(self)
         v.setContentsMargins(40, 44, 40, 36)
         logo = QLabel()
-        logo.setPixmap(QPixmap(str(kaynak("galeri.png"))).scaled(
-            64, 64, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        pm = logo_pixmap(db, 300, 140, self.devicePixelRatioF())
+        if pm is not None:
+            logo.setPixmap(pm)
+            logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            if logo_zeminli(db):
+                logo.setStyleSheet("background: white; border-radius: 12px; padding: 10px;")
+            else:
+                logo.setStyleSheet("background: transparent;")
+        else:
+            logo.setPixmap(QPixmap(str(kaynak("galeri.png"))).scaled(
+                64, 64, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
         v.addWidget(logo)
         v.addSpacing(18)
         b = QLabel(galeri_adi or APP_NAME)
@@ -80,7 +92,7 @@ class GirisPenceresi(QDialog):
         ana = QHBoxLayout(self)
         ana.setContentsMargins(0, 0, 0, 0)
         ana.setSpacing(0)
-        ana.addWidget(_MarkaPaneli(db.ayar("galeri_adi")))
+        ana.addWidget(_MarkaPaneli(db))
 
         sag = QWidget()
         v = QVBoxLayout(sag)

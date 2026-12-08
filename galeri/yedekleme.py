@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
-from .sabitler import APP_NAME, APP_VERSION, DB_YOLU, FOTO, OTO_YEDEK_SAKLA, VERI, YEDEK_VARSAYILAN, yazilabilir
+from .sabitler import APP_NAME, APP_VERSION, DB_YOLU, FOTO, LOGO_YOLU, OTO_YEDEK_SAKLA, VERI, YEDEK_VARSAYILAN, yazilabilir
 from .veritabani import Veritabani
 
 
@@ -70,6 +70,8 @@ class YedekYoneticisi(QObject):
                 z.write(tmp / "galeri.db", "galeri.db")
                 z.writestr("yedek_bilgisi.txt",
                            f"{APP_NAME} v{APP_VERSION}\nTarih: {datetime.now():%d.%m.%Y %H:%M:%S}\n")
+                if LOGO_YOLU.exists():
+                    z.write(LOGO_YOLU, "logo.png")
                 for p in FOTO.rglob("*"):
                     if p.is_file():
                         z.write(p, "fotograflar/" + p.relative_to(FOTO).as_posix(),
@@ -176,6 +178,8 @@ class YedekYoneticisi(QObject):
             with tempfile.TemporaryDirectory() as t, zipfile.ZipFile(yol) as z:
                 z.extractall(t)
                 shutil.copy2(Path(t) / "galeri.db", DB_YOLU)
+                if (Path(t) / "logo.png").exists():
+                    shutil.copy2(Path(t) / "logo.png", LOGO_YOLU)
                 shutil.rmtree(FOTO, ignore_errors=True)
                 if (Path(t) / "fotograflar").exists():
                     shutil.copytree(Path(t) / "fotograflar", FOTO)

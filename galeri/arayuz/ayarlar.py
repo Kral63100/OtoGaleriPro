@@ -13,7 +13,8 @@ from ..sabitler import (GALERI_ALANLARI, OTO_YEDEK_SAKLA, R, VARSAYILAN_SOZLESME
                         yazilabilir)
 from ..yardimci import dosya_ac, kod_normalize, kurtarma_kodu_uret, sifre_dogru, sifre_hash
 from .araclar import sayfa_basligi
-from .bilesenler import Kart, bildirim, buton, etiket, hata, soru
+from ..logo import logo_kaldir, logo_kaydet
+from .bilesenler import Kart, bildirim, buton, etiket, hata, logo_pixmap, soru
 from .giris import KurtarmaKoduPenceresi
 from .tema import ikon_pixmap
 
@@ -64,6 +65,7 @@ class AyarlarSayfasi(QWidget):
     # ── Galeri ──
     def _galeri(self):
         sc, v = _sekme_icerik()
+        v.addWidget(self._logo_karti())
         k = Kart(bosluk=22)
         k.lay.addWidget(etiket("Galeri / Firma Bilgileri", "KartBaslik"))
         k.lay.addWidget(etiket("Bu bilgiler satış sözleşmesinde SATICI olarak ve müşteri bilgi kartlarında yer alır.", "Soluk"))
@@ -86,6 +88,83 @@ class AyarlarSayfasi(QWidget):
         v.addWidget(k)
         v.addStretch()
         self.sekme.addTab(sc, "Galeri Bilgileri")
+
+    # ── Logo ──
+    def _logo_karti(self):
+        k = Kart(bosluk=22)
+        k.lay.addWidget(etiket("Galeri Logosu", "KartBaslik"))
+        k.lay.addWidget(etiket("Logo; yan menüde, giriş ekranında, satış sözleşmesinin ve müşteri bilgi kartının "
+                               "başlığında görünür. En iyi sonuç için şeffaf zeminli PNG kullanın. "
+                               "Kenarlardaki boşluklar otomatik kırpılır.", "Soluk", True))
+        h = QHBoxLayout()
+        h.setSpacing(16)
+        self.logo_on_acik = QLabel()
+        self.logo_on_acik.setObjectName("LogoOnizleme")
+        self.logo_on_koyu = QLabel()
+        self.logo_on_koyu.setObjectName("LogoOnizlemeKoyu")
+        for lb, alt in ((self.logo_on_acik, "Belgelerde (beyaz zemin)"), (self.logo_on_koyu, "Menüde (koyu zemin)")):
+            lb.setFixedSize(280, 128)
+            lb.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            kv = QVBoxLayout()
+            kv.setSpacing(6)
+            kv.addWidget(lb)
+            kv.addWidget(etiket(alt, "KucukSoluk"))
+            h.addLayout(kv)
+        bv = QVBoxLayout()
+        bv.setSpacing(8)
+        b_sec = buton("Logo Seç…", "resim", "birincil")
+        b_sec.clicked.connect(self._logo_sec)
+        self.b_logo_kaldir = buton("Logoyu Kaldır", "sil", "tehlike")
+        self.b_logo_kaldir.clicked.connect(self._logo_kaldir)
+        self.b_logo_varsayilan = buton("Varsayılan Logoya Dön", "geri_yukle")
+        self.b_logo_varsayilan.clicked.connect(self._logo_varsayilan)
+        for b in (b_sec, self.b_logo_kaldir, self.b_logo_varsayilan):
+            bv.addWidget(b)
+        bv.addStretch()
+        h.addLayout(bv)
+        h.addStretch()
+        k.lay.addLayout(h)
+        return k
+
+    def _logo_yukle(self):
+        from ..logo import VARSAYILAN_LOGO
+        for lb, zemin_bos in ((self.logo_on_acik, "Logo yok"), (self.logo_on_koyu, "")):
+            pm = logo_pixmap(self.db, 250, 104, self.devicePixelRatioF())
+            if pm is None:
+                lb.clear()
+                lb.setText(zemin_bos)
+            else:
+                lb.setPixmap(pm)
+        durum = self.db.ayar("logo_durum") or ""
+        self.b_logo_kaldir.setEnabled(durum != "yok")
+        self.b_logo_varsayilan.setVisible(VARSAYILAN_LOGO.exists() and durum != "")
+
+    def _logo_degisti(self, mesaj):
+        self._logo_yukle()
+        self.ana.logo_guncelle()
+        bildirim(self, mesaj)
+
+    def _logo_sec(self):
+        yol, _ = QFileDialog.getOpenFileName(self, "Logo Seç", str(Path.home() / "Pictures"),
+                                             "Resimler (*.png *.jpg *.jpeg *.bmp *.webp)")
+        if not yol:
+            return
+        try:
+            logo_kaydet(self.db, yol)
+        except Exception as ex:
+            return hata(self, "Logo yüklenemedi", f"Seçilen dosya resim olarak açılamadı.\n\n{ex}")
+        self._logo_degisti("Logo güncellendi.")
+
+    def _logo_kaldir(self):
+        if not soru(self, "Logoyu kaldır", "Logo menüden, giriş ekranından ve belgelerden kaldırılsın mı?\n"
+                    "İstediğiniz zaman yeniden ekleyebilirsiniz.", evet="Kaldır", tehlikeli=True):
+            return
+        logo_kaldir(self.db)
+        self._logo_degisti("Logo kaldırıldı.")
+
+    def _logo_varsayilan(self):
+        self.db.ayar_yaz("logo_durum", "")
+        self._logo_degisti("Varsayılan logo kullanılıyor.")
 
     def _galeri_kaydet(self):
         if not self.g_alan["galeri_adi"].text().strip():
@@ -365,6 +444,7 @@ class AyarlarSayfasi(QWidget):
         KurtarmaKoduPenceresi(kod, self).exec()
 
     def yenile(self, _araclar=None):
+        self._logo_yukle()
         for k, e in self.g_alan.items():
             e.setText(self.db.ayar(k, "") or "")
         self.s_mahkeme.setText(self.db.ayar("sozlesme_mahkeme", "") or "")
