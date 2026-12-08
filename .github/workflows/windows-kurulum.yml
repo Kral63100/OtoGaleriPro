@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   derle:
     runs-on: windows-latest
@@ -31,3 +34,17 @@ jobs:
         with:
           name: OtoGaleriPro_Kurulum
           path: Kurulum\*.exe
+
+      - name: Surum sayfasinda yayinla
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dosya = Get-ChildItem Kurulum\*.exe | Select-Object -First 1
+          $surum = "v" + ($dosya.BaseName -replace '^OtoGaleriPro_Kurulum_', '')
+          gh release view $surum 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $surum $dosya.FullName --clobber
+          } else {
+            gh release create $surum $dosya.FullName --title "Oto Galeri Pro $surum" --notes "Windows kurulum dosyasi. Indirip cift tiklayin: Ileri > Ileri > Kur."
+          }
