@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Oto Galeri Pro"
-APP_VERSION = "2.2.1"
+APP_VERSION = "2.3"
 
 
 # ── Klasörler ─────────────────────────────────────────────────────────
@@ -56,6 +56,9 @@ for _d in (FOTO, CIKTI, SOZLESME_KLASORU):
 # Yedekler bilgisayarın içinde C:\OtoGaleriYedek klasörüne alınır (Ayarlar'dan değiştirilebilir)
 YEDEK_VARSAYILAN = Path("C:/OtoGaleriYedek") if sys.platform.startswith("win") else VERI / "yedekler"
 OTO_YEDEK_SAKLA = 30
+# Google Drive kopyaları: Drive klasöründe bu alt klasöre yazılır, son N tanesi tutulur
+BULUT_ALT_KLASOR = "OtoGaleriYedek"
+BULUT_SAKLA = 10
 
 # ── Renk paleti ───────────────────────────────────────────────────────
 R = dict(

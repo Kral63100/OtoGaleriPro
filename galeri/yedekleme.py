@@ -1,7 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Yedekleme: manuel (tek tık), otomatik (arka planda) ve geri yükleme."""
+"""Yedekleme: manuel (tek tık), otomatik (arka planda), Google Drive kopyası ve geri yükleme.
+
+Google Drive: Program internete bağlanmaz. Her yedeğin bir kopyası bilgisayardaki
+"Google Drive" klasörüne (Google Drive masaüstü uygulamasının klasörü, örn. G:\\Drive'ım)
+yazılır; dosyayı internete Google Drive uygulaması kendisi yükler.
+"""
 
 import os
+import string
+import sys
 import shutil
 import sqlite3
 import tempfile
@@ -13,19 +20,55 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
-from .sabitler import APP_NAME, APP_VERSION, DB_YOLU, FOTO, LOGO_YOLU, OTO_YEDEK_SAKLA, VERI, YEDEK_VARSAYILAN, yazilabilir
+from .sabitler import BULUT_ALT_KLASOR, BULUT_SAKLA, APP_NAME, APP_VERSION, DB_YOLU, FOTO, LOGO_YOLU, OTO_YEDEK_SAKLA, VERI, YEDEK_VARSAYILAN, yazilabilir
 from .veritabani import Veritabani
+
+
+DRIVE_ADLARI = ("Drive'ım", "Drive\u2019ım", "My Drive", "Mi unidad", "Meine Ablage", "Mon Drive")
+
+
+def drive_klasorlerini_bul():
+    """Bilgisayardaki Google Drive klasörlerini bulur (Google Drive masaüstü uygulaması)."""
+    adaylar = []
+    if sys.platform.startswith("win"):
+        try:
+            import ctypes
+            maske = ctypes.windll.kernel32.GetLogicalDrives()
+            harfler = [h for i, h in enumerate(string.ascii_uppercase) if maske & (1 << i)]
+            # CD/DVD sürücülerini atla (boş sürücü uyarı penceresi açmasın)
+            harfler = [h for h in harfler if ctypes.windll.kernel32.GetDriveTypeW(f"{h}:\\") != 5]
+        except Exception:
+            harfler = list("CDEFGHIJKLMNOPQRSTUVWXYZ")
+        for h in harfler:
+            for ad in DRIVE_ADLARI:
+                adaylar.append(Path(f"{h}:/") / ad)
+    ev = Path.home()
+    for ad in DRIVE_ADLARI + ("Google Drive",):
+        adaylar.append(ev / ad)
+        adaylar.append(ev / "Google Drive" / ad)
+    bulunan = []
+    for p in adaylar:
+        try:
+            if p.is_dir() and p not in bulunan:
+                bulunan.append(p)
+        except OSError:
+            pass
+    return bulunan
 
 
 class YedekYoneticisi(QObject):
     durum_degisti = Signal()          # etiketleri güncellemek için
     otomatik_bitti = Signal(bool, str)  # başarılı mı, dosya yolu / hata
+    bulut_bitti = Signal(bool, str)     # Drive kopyası: başarılı mı, dosya adı / hata
 
     def __init__(self, uyg):
         super().__init__()
         self.uyg = uyg
         self.suruyor = False
+        self.bulut_suruyor = False
+        self._bulut_deneme = 0.0
         self.otomatik_bitti.connect(self._oto_sonuc)
+        self.bulut_bitti.connect(self._bulut_sonuc)
 
     @property
     def db(self) -> Veritabani:
@@ -85,7 +128,7 @@ class YedekYoneticisi(QObject):
             if gecici.exists():
                 gecici.unlink()
 
-    def _kaydet(self, tur, hedef: Path):
+    def _kaydet(self, tur, hedef: Path, bulut=True):
         self.db.ayar_yaz("son_yedek_zaman", time.time())
         self.db.ayar_yaz("son_yedek_tur", tur)
         self.db.ayar_yaz("son_yedek_hata", "")
@@ -96,6 +139,8 @@ class YedekYoneticisi(QObject):
                 except OSError:
                     pass
         self.durum_degisti.emit()
+        if bulut:
+            self.bulut_esitle()
 
     def _ad(self, tur):
         return f"GaleriYedek_{tur}_{datetime.now():%Y%m%d_%H%M%S}.zip"
@@ -126,9 +171,10 @@ class YedekYoneticisi(QObject):
         if not arka_plan:
             try:
                 self._zip_yaz(tmp, hedef)
-                self._kaydet("Otomatik", hedef)
+                self._kaydet("Otomatik", hedef, bulut=False)
             except Exception:
                 pass
+            self.bulut_esitle(arka_plan=False)
             return
         self.suruyor = True
 
@@ -158,6 +204,115 @@ class YedekYoneticisi(QObject):
         son = float(self.db.ayar("son_yedek_zaman", 0) or 0)
         if saat > 0 and time.time() - son >= saat * 3600:
             self.otomatik()
+        # Drive'a kopyalanamamış yedek varsa (ör. Drive uygulaması kapalıydı) 10 dakikada bir tekrar dene
+        if self.bulut_bekliyor() and time.time() - self._bulut_deneme > 600:
+            self.bulut_esitle()
+
+    # ── Google Drive ──────────────────────────────────────────────────
+    def bulut_aktif(self) -> bool:
+        return self.db.ayar("bulut_aktif", "0") == "1" and bool(self.db.ayar("bulut_klasoru", ""))
+
+    def bulut_kok(self) -> Path:
+        return Path(self.db.ayar("bulut_klasoru", ""))
+
+    def bulut_hedef(self) -> Path:
+        return self.bulut_kok() / BULUT_ALT_KLASOR
+
+    def bulut_bilgi(self):
+        return (float(self.db.ayar("son_bulut_zaman", 0) or 0), self.db.ayar("son_bulut_dosya", ""),
+                self.db.ayar("son_bulut_hata", ""))
+
+    def _son_yerel(self):
+        for y in self.liste():
+            if y["tur"] in ("Manuel", "Otomatik"):
+                return y["yol"]
+        return None
+
+    def bulut_bekliyor(self) -> bool:
+        """Etkin ve en son yerel yedek henüz Drive'a kopyalanmadıysa True."""
+        if not self.bulut_aktif() or self.bulut_suruyor:
+            return False
+        son = self._son_yerel()
+        return bool(son) and self.db.ayar("son_bulut_dosya", "") != son.name
+
+    def bulut_listesi(self):
+        try:
+            return sorted(self.bulut_hedef().glob("GaleriYedek_*.zip"), key=lambda p: p.stat().st_mtime, reverse=True)
+        except OSError:
+            return []
+
+    @staticmethod
+    def _bulut_kopyala(kaynak: Path, kok: Path, sakla: int) -> str:
+        if not kok.is_dir():
+            raise IOError(f"Google Drive klasörü bulunamadı: {kok}\n"
+                          "Google Drive uygulaması kapalı ya da oturum açılmamış olabilir.")
+        hedef_kl = kok / BULUT_ALT_KLASOR
+        hedef_kl.mkdir(exist_ok=True)
+        hedef = hedef_kl / kaynak.name
+        if not (hedef.exists() and hedef.stat().st_size == kaynak.stat().st_size):
+            gecici = hedef_kl / (kaynak.name + ".kopyalaniyor")
+            try:
+                shutil.copyfile(kaynak, gecici)
+                os.replace(gecici, hedef)
+            finally:
+                if gecici.exists():
+                    try:
+                        gecici.unlink()
+                    except OSError:
+                        pass
+        # Drive kotası dolmasın: son N yedeği tut
+        eskiler = sorted(hedef_kl.glob("GaleriYedek_*.zip"), key=lambda p: p.stat().st_mtime, reverse=True)[sakla:]
+        for e in eskiler:
+            try:
+                e.unlink()
+            except OSError:
+                pass
+        return kaynak.name
+
+    def bulut_esitle(self, arka_plan=True):
+        """En son yerel yedeği Google Drive klasörüne kopyalar."""
+        if not self.bulut_aktif() or self.bulut_suruyor:
+            return False
+        kaynak = self._son_yerel()
+        if not kaynak:
+            return False
+        kok = self.bulut_kok()
+        try:
+            sakla = max(1, int(self.db.ayar("bulut_sakla", BULUT_SAKLA) or BULUT_SAKLA))
+        except ValueError:
+            sakla = BULUT_SAKLA
+        self._bulut_deneme = time.time()
+        if not arka_plan:
+            try:
+                self._bulut_kaydet(True, self._bulut_kopyala(kaynak, kok, sakla))
+            except Exception as ex:
+                self._bulut_kaydet(False, str(ex)[:200])
+            self.durum_degisti.emit()
+            return True
+        self.bulut_suruyor = True
+        self.durum_degisti.emit()
+
+        def is_():
+            try:
+                self.bulut_bitti.emit(True, self._bulut_kopyala(kaynak, kok, sakla))
+            except Exception as ex:
+                self.bulut_bitti.emit(False, str(ex)[:200])
+
+        threading.Thread(target=is_, daemon=True).start()
+        return True
+
+    def _bulut_kaydet(self, ok, deger):
+        if ok:
+            self.db.ayar_yaz("son_bulut_zaman", time.time())
+            self.db.ayar_yaz("son_bulut_dosya", deger)
+            self.db.ayar_yaz("son_bulut_hata", "")
+        else:
+            self.db.ayar_yaz("son_bulut_hata", deger)
+
+    def _bulut_sonuc(self, ok, deger):
+        self.bulut_suruyor = False
+        self._bulut_kaydet(ok, deger)
+        self.durum_degisti.emit()
 
     @staticmethod
     def dogrula(yol) -> None:

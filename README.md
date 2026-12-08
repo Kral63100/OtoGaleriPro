@@ -1,4 +1,4 @@
-# Oto Galeri Pro v2.2.1
+# Oto Galeri Pro v2.3
 
 Oto galeriler için **internetsiz çalışan**, **şifre korumalı** bir Windows masaüstü programı. Araç stoğu, fotoğraflar, ekspertiz, masraf ve kâr takibi, araca özel satış sözleşmesi ve otomatik yedekleme içerir.
 
@@ -8,7 +8,7 @@ Oto galeriler için **internetsiz çalışan**, **şifre korumalı** bir Windows
 
 1. [python.org](https://www.python.org/downloads/) adresinden **Python 3.12**'yi kurun. Kurulumda **"Add Python to PATH"** kutusunu işaretleyin.
 2. Bu klasörde **`build_exe.bat`** dosyasına çift tıklayın. Inno Setup bilgisayarda yoksa script onu da otomatik kurar.
-3. İşlem bittiğinde **`Kurulum\OtoGaleriPro_Kurulum_2.2.1.exe`** dosyası oluşur.
+3. İşlem bittiğinde **`Kurulum\OtoGaleriPro_Kurulum_2.3.exe`** dosyası oluşur.
 4. Bu dosyayı istediğiniz bilgisayarda çalıştırın: **İleri → İleri → Kur**. Masaüstü ve Başlat menüsü kısayolları oluşur, program "Programlar ve Özellikler" listesinden kaldırılabilir.
 
 > **GitHub ile otomatik oluşturma:** Proje bir GitHub deposuna yüklenirse `.github/workflows/windows-kurulum.yml` dosyası kurulum dosyasını otomatik üretir (Actions → Windows Kurulum Dosyasi → Artifacts).
@@ -67,12 +67,25 @@ Galeri unvanı, vergi no, adres, IBAN ve yetki belgesi no gibi bilgileri **Ayarl
 | **Otomatik** | Program açıkken ayarlanan aralıkta (varsayılan 1 saat) ve programdan çıkarken alınır. Son 30 otomatik yedek saklanır. |
 | **Manuel** | Sol menüdeki **"Şimdi Yedekle"** butonu veya `Ctrl+B` ile alınır. Manuel yedekler **hiç silinmez**. |
 | **USB / Farklı yer** | Ayarlar > Yedekleme > "Farklı Yere Yedekle" seçeneğiyle alınır. |
+| **Google Drive** | Açıksa her yedeğin bir kopyası otomatik olarak Google Drive'a gider (aşağıya bakın). |
 
 - Varsayılan yedek klasörü **`C:\OtoGaleriYedek`** klasörüdür.
 - Her yedek, veritabanını ve tüm fotoğrafları içeren tek bir `.zip` dosyasıdır.
 - Geri yükleme yapmadan önce program mevcut durumun da yedeğini alır.
 
-> 💡 PC'nin diski bozulursa C: sürücüsündeki yedekler de kaybolur. Haftada bir kez **USB belleğe** yedek alın.
+> 💡 PC'nin diski bozulursa C: sürücüsündeki yedekler de kaybolur. Google Drive yedeğini açın ya da haftada bir **USB belleğe** yedek alın.
+
+### Google Drive'a otomatik yedek
+
+Program internete bağlanmaz. Yedeği bilgisayardaki Google Drive klasörüne kopyalar; dosyayı buluta **Google Drive masaüstü uygulaması** yükler.
+
+1. Bilgisayara ücretsiz **Google Drive** masaüstü uygulamasını kurun ve Gmail hesabınızla oturum açın. Bilgisayarda `G:` sürücüsü (`G:\Drive'ım`) oluşur.
+2. Programda **Ayarlar > Yedekleme > Google Drive'a Otomatik Yedek** kartını açın.
+3. **Açık** kutusunu işaretleyin, **Otomatik Bul** deyin ve **Kaydet**'e basın.
+
+- Manuel ve otomatik her yedek, Drive'da **`OtoGaleriYedek`** klasörüne kopyalanır. Varsayılan olarak son 10 kopya tutulur (bu sayı değiştirilebilir).
+- Drive uygulaması kapalıysa ya da internet yoksa program 10 dakikada bir yeniden dener. Sol menüde **☁ Google Drive'da ✓** yazısı durumu gösterir.
+- **Yeni bilgisayara geçiş:** programı kurun, Google Drive uygulamasını kurun, sonra **"Drive'dan Geri Yükle…"** ile en son yedeği seçin.
 
 ## 6. Veri konumu
 

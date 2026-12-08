@@ -5,12 +5,13 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
                                QLineEdit, QPlainTextEdit, QScrollArea, QSpinBox, QTableWidget, QTableWidgetItem,
                                QTabWidget, QVBoxLayout, QWidget)
 
-from ..sabitler import (BELGE_TURLERI, GALERI_ALANLARI, VARSAYILAN_MADDELER, OTO_YEDEK_SAKLA, R, VERI, YEDEK_VARSAYILAN,
+from ..sabitler import (BULUT_ALT_KLASOR, BULUT_SAKLA, BELGE_TURLERI, GALERI_ALANLARI, VARSAYILAN_MADDELER, OTO_YEDEK_SAKLA, R, VERI, YEDEK_VARSAYILAN,
                         yazilabilir)
+from ..yedekleme import drive_klasorlerini_bul
 from ..yardimci import dosya_ac, kod_normalize, kurtarma_kodu_uret, sifre_dogru, sifre_hash
 from .araclar import sayfa_basligi
 from ..logo import logo_kaldir, logo_kaydet
@@ -271,6 +272,7 @@ class AyarlarSayfasi(QWidget):
             h.addWidget(b)
         k.lay.addLayout(h)
         v.addWidget(k)
+        v.addWidget(self._drive_karti())
 
         k2 = Kart(bosluk=22)
         k2.lay.addWidget(etiket("Yedekleme Ayarları", "KartBaslik"))
@@ -330,6 +332,162 @@ class AyarlarSayfasi(QWidget):
         v.addStretch()
         self.sekme.addTab(sc, "Yedekleme")
 
+    # ── Google Drive ──
+    def _drive_karti(self):
+        k = Kart(bosluk=22)
+        h = QHBoxLayout()
+        ik = QLabel()
+        ik.setPixmap(ikon_pixmap("bulut", R["yesil"], 30))
+        ik.setFixedSize(52, 52)
+        ik.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        ik.setStyleSheet(f"background:{R['yesil_acik']}; border-radius:14px;")
+        h.addWidget(ik)
+        vv = QVBoxLayout()
+        vv.setSpacing(2)
+        vv.addWidget(etiket("Google Drive'a Otomatik Yedek", "KartBaslik"))
+        self.d_durum = etiket("", "Soluk", True)
+        vv.addWidget(self.d_durum)
+        h.addLayout(vv, 1)
+        self.d_aktif = QCheckBox("Açık")
+        self.d_aktif.setStyleSheet("font-weight:600;")
+        self.d_aktif.toggled.connect(self._drive_ac_kapa)
+        h.addWidget(self.d_aktif, 0, Qt.AlignmentFlag.AlignTop)
+        k.lay.addLayout(h)
+
+        h = QHBoxLayout()
+        h.setSpacing(22)
+        kl = QHBoxLayout()
+        kl.setContentsMargins(0, 0, 0, 0)
+        self.d_yol = QLineEdit()
+        self.d_yol.setPlaceholderText("Örn. G:\\Drive'ım")
+        bul = buton("Otomatik Bul", "ara")
+        bul.clicked.connect(self._drive_bul)
+        sec = buton("Seç…", "klasor")
+        sec.clicked.connect(self._drive_sec)
+        kl.addWidget(self.d_yol, 1)
+        kl.addWidget(bul)
+        kl.addWidget(sec)
+        kw = QWidget()
+        kw.setLayout(kl)
+        h.addLayout(_satir("Google Drive klasörü", kw,
+                           f"Yedekler bu klasörün içindeki \"{BULUT_ALT_KLASOR}\" klasörüne kopyalanır."), 3)
+        self.d_sakla = QSpinBox()
+        self.d_sakla.setRange(1, 100)
+        self.d_sakla.setSuffix(" yedek")
+        h.addLayout(_satir("Drive'da tutulacak", self.d_sakla, "Eskiler silinir (kota dolmasın)"), 1)
+        k.lay.addLayout(h)
+
+        k.lay.addWidget(etiket(
+            "Nasıl çalışır? Her yedeğin (manuel ve otomatik) bir kopyası bilgisayardaki Google Drive klasörüne yazılır; "
+            "Google Drive uygulaması da onu internet olduğunda buluta yükler. Bunun için bilgisayarda ücretsiz "
+            "\"Google Drive\" masaüstü uygulamasının kurulu ve hesabınızla oturum açılmış olması gerekir. "
+            "Drive kapalıysa program 10 dakikada bir yeniden dener.", "KucukSoluk", True))
+        hh = QHBoxLayout()
+        b = buton("Drive Klasörünü Aç", "klasor")
+        b.clicked.connect(self._drive_klasor_ac)
+        hh.addWidget(b)
+        b = buton("Drive'dan Geri Yükle…", "geri_yukle")
+        b.clicked.connect(self._drive_geri_yukle)
+        hh.addWidget(b)
+        hh.addStretch()
+        b = buton("Şimdi Drive'a Gönder", "bulut")
+        b.clicked.connect(self._drive_simdi)
+        hh.addWidget(b)
+        b = buton("Kaydet", "kaydet", "birincil")
+        b.clicked.connect(self._drive_kaydet)
+        hh.addWidget(b)
+        k.lay.addLayout(hh)
+        return k
+
+    def _drive_bul(self, sessiz=False):
+        bulunan = drive_klasorlerini_bul()
+        if bulunan:
+            self.d_yol.setText(str(bulunan[0]))
+            if not sessiz:
+                bildirim(self, f"Google Drive klasörü bulundu: {bulunan[0]}")
+            return True
+        if not sessiz:
+            hata(self, "Google Drive bulunamadı",
+                 "Bu bilgisayarda Google Drive klasörü bulunamadı.\n\n"
+                 "1) Google'da \"Google Drive masaüstü\" diye aratıp uygulamayı indirin ve kurun.\n"
+                 "2) Gmail hesabınızla oturum açın (bilgisayarda G: sürücüsü oluşur).\n"
+                 "3) Buraya dönüp tekrar \"Otomatik Bul\" deyin.\n\n"
+                 "Klasör farklı bir yerdeyse \"Seç…\" ile kendiniz gösterebilirsiniz.")
+        return False
+
+    def _drive_sec(self):
+        d = QFileDialog.getExistingDirectory(self, "Google Drive klasörünü seçin (örn. G:\\Drive'ım)", self.d_yol.text())
+        if d:
+            self.d_yol.setText(str(Path(d)))
+
+    def _drive_ac_kapa(self, acik):
+        if acik and not self.d_yol.text().strip():
+            self._drive_bul(sessiz=True)
+
+    def _drive_kaydet(self, sessiz=False):
+        yol = self.d_yol.text().strip()
+        aktif = self.d_aktif.isChecked()
+        if aktif:
+            if not yol:
+                hata(self, "Klasör seçilmedi", "Önce Google Drive klasörünü seçin veya \"Otomatik Bul\" deyin.")
+                return False
+            if not yazilabilir(Path(yol)):
+                hata(self, "Klasöre yazılamıyor", f"Bu klasöre yazılamıyor:\n{yol}\n\n"
+                                                   "Google Drive uygulaması açık ve oturum açılmış mı?")
+                return False
+        self.db.ayar_yaz("bulut_aktif", "1" if aktif else "0")
+        self.db.ayar_yaz("bulut_klasoru", yol)
+        self.db.ayar_yaz("bulut_sakla", self.d_sakla.value())
+        if aktif:
+            self.ana.yedek.bulut_esitle()   # en son yedeği hemen gönder
+        self.yedek_yenile()
+        self.ana._yedek_etiketi()
+        if not sessiz:
+            bildirim(self, "Google Drive yedeği açıldı ✓" if aktif else "Google Drive yedeği kapatıldı.")
+        return True
+
+    def _drive_simdi(self):
+        if not self.d_aktif.isChecked():
+            self.d_aktif.setChecked(True)
+        if not self._drive_kaydet(sessiz=True):
+            return
+        self.ana.simdi_yedekle()   # yeni yedek alır; bitince Drive'a kopyalanır
+
+    def _drive_klasor_ac(self):
+        yol = self.d_yol.text().strip()
+        if not yol:
+            return bildirim(self, "Önce Google Drive klasörünü seçin.", "uyari")
+        hedef = Path(yol) / BULUT_ALT_KLASOR
+        dosya_ac(hedef if hedef.is_dir() else Path(yol))
+
+    def _drive_geri_yukle(self):
+        yol = self.d_yol.text().strip()
+        bas = Path(yol) / BULUT_ALT_KLASOR if yol else self.ana.yedek.kok()
+        d, _ = QFileDialog.getOpenFileName(self, "Drive'daki yedeği seçin", str(bas if bas.is_dir() else Path(yol or ".")),
+                                           "Galeri Yedeği (*.zip)")
+        if d:
+            self.ana.geri_yukle(Path(d))
+
+    def _drive_durum(self):
+        yed = self.ana.yedek
+        z, dosya, h = yed.bulut_bilgi()
+        if not yed.bulut_aktif():
+            metin, renk = "Kapalı. Açarsanız yedekleriniz bilgisayar bozulsa / çalınsa bile Google hesabınızda durur.", R["yazi2"]
+        elif yed.bulut_suruyor:
+            metin, renk = "Drive klasörüne kopyalanıyor…", R["mavi"]
+        elif h:
+            metin, renk = f"⚠ Son kopyalama başarısız: {h.splitlines()[0]}", R["kirmizi"]
+        elif yed.bulut_bekliyor():
+            metin, renk = "Son yedek Drive'a gönderilmeyi bekliyor…", R["turuncu"]
+        elif z:
+            metin = (f"✓ Son kopya: {datetime.fromtimestamp(z):%d.%m.%Y %H:%M}  ·  {dosya}  ·  "
+                     f"Drive'da {len(yed.bulut_listesi())} yedek")
+            renk = R["yesil"]
+        else:
+            metin, renk = "Açık. İlk yedek alındığında Drive'a kopyalanacak.", R["turuncu"]
+        self.d_durum.setText(metin)
+        self.d_durum.setStyleSheet(f"color:{renk};")
+
     def _usb(self):
         yol, _ = QFileDialog.getSaveFileName(self, "Yedeği farklı bir yere kaydet (USB bellek vb.)",
                                              f"GaleriYedek_{datetime.now():%Y%m%d_%H%M}.zip", "Galeri Yedeği (*.zip)")
@@ -373,6 +531,13 @@ class AyarlarSayfasi(QWidget):
         self.y_klasor.setText(f"Yedek klasörü: {yed.kok()}")
         self.y_yol.setText(str(yed.kok()))
         self.y_saat.setValue(float(self.db.ayar("oto_yedek_saat", "1") or 0))
+        self.d_aktif.blockSignals(True)
+        self.d_aktif.setChecked(self.db.ayar("bulut_aktif", "0") == "1")
+        self.d_aktif.blockSignals(False)
+        if not self.d_yol.hasFocus():
+            self.d_yol.setText(self.db.ayar("bulut_klasoru", "") or "")
+        self.d_sakla.setValue(int(self.db.ayar("bulut_sakla", BULUT_SAKLA) or BULUT_SAKLA))
+        self._drive_durum()
         self.yedekler = yed.liste()
         self.y_tablo.setRowCount(len(self.yedekler))
         adlar = {"Manuel": "Manuel", "Otomatik": "Otomatik", "GeriYuklemeOncesi": "Geri yükleme öncesi"}

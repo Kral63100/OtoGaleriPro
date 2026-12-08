@@ -248,8 +248,20 @@ class AnaPencere(QMainWindow):
             ne = "az önce" if dk < 2 else (f"{dk:.0f} dk önce" if dk < 60 else
                                           f"{dk / 60:.0f} saat önce" if dk < 1440 else
                                           datetime.fromtimestamp(z).strftime("%d.%m.%Y %H:%M"))
-            self.l_yedek.setText(f"Son yedek {ne} ({tur.lower()})\n{self.yedek.kok()}")
+            metin = f"Son yedek {ne} ({tur.lower()})\n{self.yedek.kok()}"
             renk = "#22c55e"
+            if self.yedek.bulut_aktif():
+                bz, _, bh = self.yedek.bulut_bilgi()
+                if self.yedek.bulut_suruyor:
+                    metin += "\n☁ Drive'a kopyalanıyor…"
+                elif bh:
+                    metin += "\n☁ Drive'a kopyalanamadı!"
+                    renk = R["turuncu"]
+                elif self.yedek.bulut_bekliyor():
+                    metin += "\n☁ Drive'a gönderilmeyi bekliyor"
+                else:
+                    metin += "\n☁ Google Drive'da ✓"
+            self.l_yedek.setText(metin)
         else:
             self.l_yedek.setText("Henüz yedek alınmadı")
             renk = R["turuncu"]
