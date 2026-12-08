@@ -1,0 +1,88 @@
+# Oto Galeri Pro v2.0
+
+Oto galeriler için **internetsiz çalışan**, **şifre korumalı** bir Windows masaüstü programı. Araç stoğu, fotoğraflar, ekspertiz, masraf ve kâr takibi, araca özel satış sözleşmesi ve otomatik yedekleme içerir.
+
+---
+
+## 1. Kurulum sihirbazını (Setup.exe) oluşturma
+
+1. [python.org](https://www.python.org/downloads/) adresinden **Python 3.12**'yi kurun. Kurulumda **"Add Python to PATH"** kutusunu işaretleyin.
+2. Bu klasörde **`build_exe.bat`** dosyasına çift tıklayın. Inno Setup bilgisayarda yoksa script onu da otomatik kurar.
+3. İşlem bittiğinde **`Kurulum\OtoGaleriPro_Kurulum_2.0.exe`** dosyası oluşur.
+4. Bu dosyayı istediğiniz bilgisayarda çalıştırın: **İleri → İleri → Kur**. Masaüstü ve Başlat menüsü kısayolları oluşur, program "Programlar ve Özellikler" listesinden kaldırılabilir.
+
+> **GitHub ile otomatik oluşturma:** Proje bir GitHub deposuna yüklenirse `.github/workflows/windows-kurulum.yml` dosyası kurulum dosyasını otomatik üretir (Actions → Windows Kurulum Dosyasi → Artifacts).
+> 
+> Programı kurmadan denemek için `calistir.bat` dosyasını kullanabilirsiniz.
+
+## 2. İlk açılış
+
+- İlk açılışta **yönetici şifresi** belirlenir. En az 6 karakter olmalıdır.
+- Ardından bir **kurtarma kodu** gösterilir (örnek: `AB12-CD34-EF56-GH78`). Bu kodu **kâğıda yazıp saklayın**. Şifrenizi unutursanız yeni şifreyi yalnızca bu kodla belirleyebilirsiniz.
+- 5 hatalı denemeden sonra giriş giderek uzayan sürelerle kilitlenir.
+- Program bir süre kullanılmazsa kendini kilitler. Süre Ayarlar > Güvenlik bölümünden değiştirilir.
+
+## 3. Bölümler
+
+| Menü | İçerik |
+|---|---|
+| **Panel** | Stok değeri, aylık kâr grafiği, muayene/sigorta uyarıları, uzun süredir bekleyen araçlar |
+| **Stoktaki Araçlar** | Kart veya tablo görünümü, arama, marka/yakıt/vites/durum filtreleri, sıralama |
+| **Satılan Araçlar** | Satış geçmişi, araç başına kâr |
+| **Sözleşmeler** | Düzenlenen tüm satış sözleşmelerinin arşivi |
+| **Ayarlar** | Galeri bilgileri, sözleşme şablonu, yedekleme, güvenlik |
+
+## 4. Araca özel satış sözleşmesi
+
+1. Araç detayında **"Satış Yap"** butonuna basın, alıcı ve ödeme bilgilerini girin.
+2. "Kaydettikten sonra satış sözleşmesini hazırla" seçeneği işaretliyse sözleşme ekranı açılır.
+3. Sözleşmeye **yalnızca o aracın bilgileri** otomatik olarak gelir: plaka, şasi, motor no, km, hasar ve ekspertiz durumu, bedel (rakam ve yazıyla), takas, kalan ödeme ve teslim tarihi.
+4. Soldaki alanlarda yaptığınız değişiklikler sağdaki önizlemede anında görünür.
+5. **PDF Olarak Kaydet** veya **Yazdır** seçeneğini kullanın. Sözleşme otomatik olarak numaralanır (örnek: `2026-0001`) ve arşive kaydedilir.
+
+Galeri unvanı, vergi no, adres, IBAN ve yetki belgesi no gibi bilgileri **Ayarlar > Galeri Bilgileri** bölümüne bir kez girmeniz yeterlidir. Sözleşme maddeleri ve yetkili mahkeme **Ayarlar > Sözleşme Şablonu** bölümünden düzenlenir.
+
+> ⚖️ **Önemli:** Hazır şablon genel amaçlıdır. Kullanmadan önce bir **avukata kontrol ettirmeniz** önerilir. Bu sözleşme, araç satışında yasal olarak zorunlu olan **noter satışının yerini tutmaz**. Galeri ile alıcı arasındaki ticari şartları belgelemek için kullanılır.
+
+## 5. Yedekleme
+
+| Tür | Nasıl çalışır |
+|---|---|
+| **Otomatik** | Program açıkken ayarlanan aralıkta (varsayılan 1 saat) ve programdan çıkarken alınır. Son 30 otomatik yedek saklanır. |
+| **Manuel** | Sol menüdeki **"Şimdi Yedekle"** butonu veya `Ctrl+B` ile alınır. Manuel yedekler **hiç silinmez**. |
+| **USB / Farklı yer** | Ayarlar > Yedekleme > "Farklı Yere Yedekle" seçeneğiyle alınır. |
+
+- Varsayılan yedek klasörü **`C:\OtoGaleriYedek`** klasörüdür.
+- Her yedek, veritabanını ve tüm fotoğrafları içeren tek bir `.zip` dosyasıdır.
+- Geri yükleme yapmadan önce program mevcut durumun da yedeğini alır.
+
+> 💡 PC'nin diski bozulursa C: sürücüsündeki yedekler de kaybolur. Haftada bir kez **USB belleğe** yedek alın.
+
+## 6. Veri konumu
+
+| Konum | İçerik |
+|---|---|
+| `%APPDATA%\OtoGaleriPro\GaleriVeri\galeri.db` | Tüm kayıtlar |
+| `...\GaleriVeri\fotograflar\` | Araç fotoğrafları |
+| `...\GaleriVeri\sozlesmeler\` | Sözleşme PDF'leri |
+| `...\GaleriVeri\hata_kaydi.log` | Hata kaydı (destek için) |
+| `C:\OtoGaleriYedek\` | Yedekler |
+
+> Programı kaldırmak verilerinizi ve yedeklerinizi **silmez**. Yeniden kurduğunuzda kayıtlarınız yerinde olur.
+
+## 7. Kısayollar
+
+| Tuş | İşlem |
+|---|---|
+| `Ctrl+N` | Yeni araç |
+| `Ctrl+F` | Arama |
+| `Ctrl+B` | Şimdi yedekle |
+| `Ctrl+L` | Programı kilitle |
+| `F5` | Yenile |
+| `Ctrl+1…5` | Menüler arası geçiş |
+
+## 8. Teknik bilgi
+
+- **Altyapı:** Python 3.12, PySide6 (Qt 6), SQLite, Pillow.
+- **Şifre güvenliği:** Şifre PBKDF2-SHA256 (240.000 tur) ve tuz ile saklanır.
+- **Veri şifrelemesi:** Yalnızca program şifrelidir. Veri dosyaları şifreli **değildir**. PC'yi Windows kullanıcı şifresiyle koruyun.

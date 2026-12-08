@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+build/
+dist/
+Kurulum/
+GaleriVeri/
+*.spec
+OtoGaleriPro_Kaynak.zip
+eski/OtoGaleri_Kaynak.zip

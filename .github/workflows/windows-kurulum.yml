@@ -1,0 +1,33 @@
+name: Windows Kurulum Dosyasi
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  derle:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Paketleri yukle
+        run: python -m pip install -r requirements.txt
+
+      - name: Programi derle
+        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name OtoGaleriPro --icon assets\galeri.ico --add-data "assets;assets" main.py
+
+      - name: Inno Setup kur
+        run: choco install innosetup -y --no-progress
+
+      - name: Kurulum sihirbazini olustur
+        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" kurulum\OtoGaleriPro.iss'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OtoGaleriPro_Kurulum
+          path: Kurulum\*.exe

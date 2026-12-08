@@ -1,0 +1,1 @@
+Bu dosya programin kurulum sihirbaziyla kuruldugunu belirtir. Silmeyin.
