@@ -1,33 +1,24 @@
 # -*- coding: utf-8 -*-
-"""Satış yap penceresi, araca özel satış sözleşmesi editörü ve belge önizleme."""
+"""Satış yap penceresi ve belge önizleme. (Sözleşme düzenleyicileri: belge_editoru.py)"""
 
 from datetime import date
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtPrintSupport import QPrintPreviewDialog
-from PySide6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
-                               QLineEdit, QPlainTextEdit, QScrollArea, QSpinBox, QTextBrowser, QVBoxLayout, QWidget)
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QScrollArea,
+                               QTextBrowser, QVBoxLayout, QWidget)
 
 from .. import belgeler
-from ..sabitler import FMAP, R, SOZLESME_KLASORU, VARSAYILAN_SOZLESME_MADDELERI
-from ..yardimci import arac_basligi, bugun_tr, dosya_ac, maliyet, para, para_yaziyla, sayi, tarih
+from ..sabitler import FMAP, R
+from ..yardimci import arac_basligi, bugun_tr, dosya_ac, maliyet, para, sayi
 from .arac_formu import alan_olustur, alan_oku, alan_yaz, form_izgarasi
-from .bilesenler import (Kart, ParaAlani, SayiAlani, TarihAlani, bildirim, buton, durum_rozeti, etiket, golge,
-                         hata, kapak_pixmap, kapak_yolu, plaka_rozeti)
+from .bilesenler import (Kart, buton, durum_rozeti, etiket, golge, hata, kapak_pixmap, kapak_yolu,
+                         plaka_rozeti)
+from .belge_editoru import SozlesmePenceresi, yazdir_onizle  # noqa: F401 (dışa aktarım)
 from .tema import ikon_pixmap
 
 ALICI = ["alici_ad", "alici_tc", "alici_tel", "alici_adres"]
 ODEME_ALANLARI = ["satis_fiyati", "satis_tarihi", "odeme_sekli", "kapora", "takas_arac", "takas_bedeli",
                   "kalan_odeme", "vade_tarihi", "teslim_tarihi"]
-
-
-def yazdir_onizle(parent, html, baslik="Baskı Önizleme"):
-    pr = belgeler.yazici()
-    d = QPrintPreviewDialog(pr, parent)
-    d.setWindowTitle(baslik)
-    d.resize(1050, 860)
-    d.paintRequested.connect(lambda p: belgeler.belge(html).print_(p))
-    d.exec()
 
 
 def _arac_ozet_karti(a, genislik=330):
@@ -99,7 +90,12 @@ class SatisPenceresi(QDialog):
         if not a.get("odeme_sekli"):
             self.w["odeme_sekli"].setCurrentText("Nakit")
         k1 = Kart(bosluk=20)
-        k1.lay.addWidget(self._kart_baslik("kullanici", "Alıcı Bilgileri"))
+        bas = self._kart_baslik("kullanici", "Alıcı Bilgileri")
+        rb = buton("Rehberden Seç", "kullanici")
+        rb.setToolTip("Müşteri rehberinden kişi seçip bilgilerini doldur")
+        rb.clicked.connect(self._rehberden_sec)
+        bas.layout().addWidget(rb)
+        k1.lay.addWidget(bas)
         k1.lay.addWidget(form_izgarasi([FMAP[k] for k in ALICI], self.w))
         sv.addWidget(k1)
         k2 = Kart(bosluk=20)
@@ -145,6 +141,13 @@ class SatisPenceresi(QDialog):
         h.addStretch()
         return w
 
+    def _rehberden_sec(self):
+        from .musteriler import MusteriSecici
+        m = MusteriSecici.sec(self, self.db)
+        if m:
+            for alan in ("ad", "tc", "tel", "adres"):
+                alan_yaz(self.w["alici_" + alan], "text", m.get(alan))
+
     def _deger(self, k):
         try:
             return self.w[k].deger() or 0
@@ -174,248 +177,6 @@ class SatisPenceresi(QDialog):
         veri["durum"] = "Satıldı"
         self.db.guncelle(self.aid, veri)
         self.accept()
-
-
-# ════════════════════════════════════════════════════════════════════
-class SozlesmePenceresi(QDialog):
-    """Seçilen araç için satış sözleşmesi: araç ve galeri bilgileri otomatik dolar, canlı önizlenir."""
-
-    def __init__(self, ana, aid, parent=None, kayit=None):
-        super().__init__(parent or ana)
-        self.ana, self.db, self.aid = ana, ana.db, aid
-        self.a = self.db.arac(aid)
-        self.kayit = kayit
-        a = self.a
-        self.setWindowTitle(f"Satış Sözleşmesi — {a['plaka']} {arac_basligi(a)}")
-        self.resize(1400, 900)
-        self.setMinimumSize(1150, 700)
-
-        s = dict(kayit["veri"]) if kayit else {
-            "no": self.db.sonraki_sozlesme_no(), "tarih": bugun_tr(),
-            "alici_ad": a.get("alici_ad"), "alici_tc": a.get("alici_tc"), "alici_tel": a.get("alici_tel"),
-            "alici_adres": a.get("alici_adres"), "satis_fiyati": a.get("satis_fiyati") or a.get("istenen_fiyat"),
-            "odeme_sekli": a.get("odeme_sekli") or "Nakit", "kapora": a.get("kapora"), "takas_arac": a.get("takas_arac"),
-            "takas_bedeli": a.get("takas_bedeli"), "kalan_odeme": a.get("kalan_odeme"),
-            "vade_tarihi": tarih(a.get("vade_tarihi")), "teslim_tarihi": tarih(a.get("teslim_tarihi")) or bugun_tr(),
-            "teslim_km": a.get("km"), "mahkeme": self.db.ayar("sozlesme_mahkeme", ""),
-            "nusha": int(self.db.ayar("sozlesme_nusha", "2") or 2),
-            "ozel_sartlar": self.db.ayar("sozlesme_ozel", ""), "eks_dahil": True}
-        self.no = s["no"]
-
-        ana_lay = QHBoxLayout(self)
-        ana_lay.setContentsMargins(0, 0, 0, 0)
-        ana_lay.setSpacing(0)
-
-        # ── sol: form ──
-        sol = QWidget()
-        sol.setObjectName("SozSol")
-        sol.setFixedWidth(470)
-        sol.setStyleSheet(f"#SozSol{{background: {R['bg']};}}")
-        sv = QVBoxLayout(sol)
-        sv.setContentsMargins(22, 20, 14, 16)
-        sv.setSpacing(12)
-        t = etiket("Satış Sözleşmesi")
-        t.setStyleSheet("font-size: 16pt; font-weight: 800;")
-        sv.addWidget(t)
-        sv.addWidget(etiket(f"{a['plaka']} — {arac_basligi(a)}", "Soluk"))
-        eksik = [ad for k, ad in (("galeri_unvan", "ticari unvan"), ("galeri_adres", "adres"), ("galeri_vno", "vergi no"))
-                 if not self.db.ayar(k)]
-        if eksik:
-            u = QLabel(f"⚠  Galeri bilgileri eksik ({', '.join(eksik)}). Ayarlar → Galeri Bilgileri bölümünden tamamlayın.")
-            u.setWordWrap(True)
-            u.setStyleSheet(f"background:{R['turuncu_acik']}; color:#9a3412; border:1px solid #fed7aa; border-radius:10px; padding:10px;")
-            sv.addWidget(u)
-
-        sc = QScrollArea()
-        sc.setWidgetResizable(True)
-        ic = QWidget()
-        iv = QVBoxLayout(ic)
-        iv.setContentsMargins(0, 0, 8, 0)
-        iv.setSpacing(14)
-        self.w = {}
-
-        def bolum(baslik, alanlar, sutun=2):
-            k = Kart(bosluk=16, golgeli=False)
-            k.lay.addWidget(etiket(baslik, "KartBaslik"))
-            k.lay.addWidget(form_izgarasi(alanlar, self.w, sutun))
-            iv.addWidget(k)
-
-        self.w["no"] = QLineEdit(s["no"])
-        self.w["no"].setReadOnly(True)
-        self.w["tarih"] = TarihAlani()
-        self.w["tarih"].setText(s.get("tarih"))
-        bolum("Sözleşme", [("no", "Sözleşme No", "text"), ("tarih", "Sözleşme Tarihi", "date")])
-        for k in ALICI:
-            self.w[k] = alan_olustur(FMAP[k][2])
-            alan_yaz(self.w[k], FMAP[k][2], s.get(k))
-        bolum("Alıcı", [FMAP[k] for k in ALICI])
-        for k in ("satis_fiyati", "odeme_sekli", "kapora", "takas_arac", "takas_bedeli", "kalan_odeme", "vade_tarihi"):
-            self.w[k] = alan_olustur(FMAP[k][2], FMAP[k][4])
-            alan_yaz(self.w[k], FMAP[k][2], s.get(k))
-        self.w["satis_fiyati"].setStyleSheet("font-weight: 700; font-size: 11pt;")
-        bolum("Bedel ve Ödeme", [("satis_fiyati", "Satış Bedeli", "money"), FMAP["odeme_sekli"], FMAP["kapora"],
-                                 FMAP["kalan_odeme"], FMAP["takas_arac"], FMAP["takas_bedeli"], FMAP["vade_tarihi"]])
-        self.l_yazi = etiket("", "KucukSoluk", True)
-        iv.itemAt(iv.count() - 1).widget().lay.addWidget(self.l_yazi)
-        self.w["teslim_tarihi"] = TarihAlani()
-        self.w["teslim_tarihi"].setText(s.get("teslim_tarihi"))
-        self.w["teslim_km"] = SayiAlani()
-        self.w["teslim_km"].ayarla(s.get("teslim_km"))
-        bolum("Teslim", [("teslim_tarihi", "Teslim Tarihi", "date"), ("teslim_km", "Teslim Kilometresi", "int")])
-        self.w["mahkeme"] = QLineEdit(s.get("mahkeme") or "")
-        self.w["mahkeme"].setPlaceholderText("Örn. İstanbul Anadolu")
-        self.w["nusha"] = QSpinBox()
-        self.w["nusha"].setRange(1, 5)
-        self.w["nusha"].setValue(int(s.get("nusha") or 2))
-        self.w["ozel_sartlar"] = QPlainTextEdit(s.get("ozel_sartlar") or "")
-        self.w["ozel_sartlar"].setPlaceholderText("Örn. Satıcı 3 ay / 5.000 km motor-şanzıman garantisi verir.")
-        self.w["ozel_sartlar"].setFixedHeight(110)
-        bolum("Diğer", [("mahkeme", "Yetkili Mahkeme", "text"), ("nusha", "Nüsha Sayısı", "int")])
-        k = iv.itemAt(iv.count() - 1).widget()
-        k.lay.addWidget(etiket("Özel Şartlar (her satır ayrı madde)", "KucukSoluk"))
-        k.lay.addWidget(self.w["ozel_sartlar"])
-        self.c_eks = QCheckBox("Boya / değişen (ekspertiz) bilgisini ekle")
-        self.c_eks.setChecked(bool(s.get("eks_dahil", True)))
-        k.lay.addWidget(self.c_eks)
-        iv.addStretch()
-        sc.setWidget(ic)
-        sv.addWidget(sc, 1)
-        self.c_araca = QCheckBox("Alıcı ve ödeme bilgilerini araç kaydına da işle")
-        self.c_araca.setChecked(True)
-        sv.addWidget(self.c_araca)
-        ana_lay.addWidget(sol)
-
-        # ── sağ: önizleme ──
-        sag = QWidget()
-        sag.setObjectName("SozSag")
-        sag.setStyleSheet("#SozSag{background: #e5e9f0;}")
-        rv = QVBoxLayout(sag)
-        rv.setContentsMargins(26, 18, 26, 16)
-        rv.setSpacing(12)
-        ust = QHBoxLayout()
-        ust.addWidget(etiket("Canlı Önizleme", "KartBaslik"))
-        ust.addWidget(etiket("— değişiklikler anında yansır", "KucukSoluk"))
-        ust.addStretch()
-        rv.addLayout(ust)
-        self.onizleme = QTextBrowser()
-        self.onizleme.setOpenLinks(False)
-        self.onizleme.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.onizleme.setStyleSheet("QTextBrowser{background:white; border:none; border-radius:4px; padding:34px 40px;}")
-        golge(self.onizleme, 30, 6, 40)
-        cerceve = QHBoxLayout()
-        cerceve.addStretch()
-        self.onizleme.setFixedWidth(820)
-        cerceve.addWidget(self.onizleme)
-        cerceve.addStretch()
-        rv.addLayout(cerceve, 1)
-        bar = QHBoxLayout()
-        bar.addStretch()
-        iptal = buton("Kapat")
-        iptal.clicked.connect(self.reject)
-        kaydet = buton("Kaydet", "kaydet")
-        kaydet.clicked.connect(lambda: self._kaydet(bildir=True))
-        pdf = buton("PDF Olarak Kaydet", "pdf")
-        pdf.clicked.connect(self.pdf)
-        yaz = buton("Yazdır", "yazdir", "birincil")
-        yaz.setMinimumWidth(130)
-        yaz.clicked.connect(self.yazdir)
-        for b in (iptal, kaydet, pdf, yaz):
-            b.setMinimumHeight(40)
-            bar.addWidget(b)
-        rv.addLayout(bar)
-        ana_lay.addWidget(sag, 1)
-
-        self._zaman = QTimer(self, singleShot=True, interval=250)
-        self._zaman.timeout.connect(self._onizle)
-        for k, w in self.w.items():
-            for sinyal in ("textChanged", "degisti", "currentTextChanged", "valueChanged"):
-                if hasattr(w, sinyal):
-                    getattr(w, sinyal).connect(lambda *_: self._zaman.start())
-                    break
-        self.c_eks.toggled.connect(lambda *_: self._zaman.start())
-        self._onizle()
-
-    def degerler(self) -> dict:
-        s = {"no": self.no, "eks_dahil": self.c_eks.isChecked(), "nusha": self.w["nusha"].value(),
-             "mahkeme": self.w["mahkeme"].text().strip(), "ozel_sartlar": self.w["ozel_sartlar"].toPlainText()}
-        for k in ("tarih", "teslim_tarihi", "vade_tarihi"):
-            s[k] = self.w[k].text().strip()
-        for k in ALICI + ["odeme_sekli", "takas_arac"]:
-            s[k] = alan_oku(self.w[k], FMAP[k][2])
-        for k in ("satis_fiyati", "kapora", "takas_bedeli", "kalan_odeme"):
-            try:
-                s[k] = self.w[k].deger()
-            except ValueError:
-                s[k] = None
-        try:
-            s["teslim_km"] = self.w["teslim_km"].deger()
-        except ValueError:
-            s["teslim_km"] = None
-        return s
-
-    def html(self):
-        sablon = self.db.ayar("sozlesme_maddeleri") or VARSAYILAN_SOZLESME_MADDELERI
-        return belgeler.sozlesme_html(self.db.galeri_bilgileri(), self.a, self.degerler(), sablon)
-
-    def _onizle(self):
-        s = self.degerler()
-        self.l_yazi.setText(f"Yazıyla: {para_yaziyla(s['satis_fiyati'])}" if s["satis_fiyati"] else "")
-        bar = self.onizleme.verticalScrollBar().value()
-        self.onizleme.setDocument(belgeler.belge(self.html()))
-        self.onizleme.verticalScrollBar().setValue(bar)
-
-    def _dogrula(self):
-        s = self.degerler()
-        eksik = [ad for k, ad in (("alici_ad", "alıcı adı"), ("alici_tc", "alıcı TC / vergi no"), ("satis_fiyati", "satış bedeli")) if not s.get(k)]
-        if eksik:
-            hata(self, "Eksik bilgi", "Sözleşme için şu bilgiler gerekli: " + ", ".join(eksik))
-            return None
-        for k in ("tarih", "teslim_tarihi", "vade_tarihi"):
-            try:
-                self.w[k].iso()
-            except ValueError:
-                hata(self, "Hatalı tarih", "Tarihleri GG.AA.YYYY biçiminde girin.")
-                return None
-        return s
-
-    def _kaydet(self, pdf_yolu=None, bildir=False):
-        s = self._dogrula()
-        if not s:
-            return False
-        eski_pdf = (self.kayit or {}).get("pdf")
-        self.db.sozlesme_kaydet({"arac_id": self.aid, "no": self.no, "tarih": s["tarih"], "plaka": self.a["plaka"],
-                                 "arac": arac_basligi(self.a), "alici": s["alici_ad"], "bedel": s["satis_fiyati"],
-                                 "veri": s, "pdf": str(pdf_yolu) if pdf_yolu else eski_pdf})
-        self.kayit = {"veri": s, "pdf": str(pdf_yolu) if pdf_yolu else eski_pdf}
-        if self.c_araca.isChecked():
-            guncel = {k: s[k] for k in ALICI + ["odeme_sekli", "takas_arac", "satis_fiyati", "kapora", "takas_bedeli", "kalan_odeme"]}
-            for k in ("teslim_tarihi", "vade_tarihi"):
-                guncel[k] = self.w[k].iso()
-            self.db.guncelle(self.aid, guncel)
-        self.db.ayar_yaz("sozlesme_mahkeme", s["mahkeme"])
-        self.ana.veri_degisti()
-        if bildir:
-            bildirim(self, f"Sözleşme {self.no} kaydedildi.")
-        return True
-
-    def yazdir(self):
-        if self._kaydet():
-            yazdir_onizle(self, self.html(), f"Sözleşme {self.no} — Baskı Önizleme")
-
-    def pdf(self):
-        if not self._dogrula():
-            return
-        ad = f"Sozlesme_{self.no}_{''.join(c for c in self.a['plaka'] if c.isalnum())}.pdf"
-        yol, _ = QFileDialog.getSaveFileName(self, "PDF olarak kaydet", str(SOZLESME_KLASORU / ad), "PDF (*.pdf)")
-        if not yol:
-            return
-        try:
-            belgeler.pdf_kaydet(self.html(), yol)
-        except Exception as e:
-            return hata(self, "PDF oluşturulamadı", str(e))
-        self._kaydet(pdf_yolu=yol)
-        bildirim(self, "PDF kaydedildi ve açılıyor…")
-        dosya_ac(yol)
 
 
 # ════════════════════════════════════════════════════════════════════

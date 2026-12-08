@@ -1,4 +1,4 @@
-# Oto Galeri Pro v2.1
+# Oto Galeri Pro v2.2
 
 Oto galeriler için **internetsiz çalışan**, **şifre korumalı** bir Windows masaüstü programı. Araç stoğu, fotoğraflar, ekspertiz, masraf ve kâr takibi, araca özel satış sözleşmesi ve otomatik yedekleme içerir.
 
@@ -8,7 +8,7 @@ Oto galeriler için **internetsiz çalışan**, **şifre korumalı** bir Windows
 
 1. [python.org](https://www.python.org/downloads/) adresinden **Python 3.12**'yi kurun. Kurulumda **"Add Python to PATH"** kutusunu işaretleyin.
 2. Bu klasörde **`build_exe.bat`** dosyasına çift tıklayın. Inno Setup bilgisayarda yoksa script onu da otomatik kurar.
-3. İşlem bittiğinde **`Kurulum\OtoGaleriPro_Kurulum_2.1.exe`** dosyası oluşur.
+3. İşlem bittiğinde **`Kurulum\OtoGaleriPro_Kurulum_2.2.exe`** dosyası oluşur.
 4. Bu dosyayı istediğiniz bilgisayarda çalıştırın: **İleri → İleri → Kur**. Masaüstü ve Başlat menüsü kısayolları oluşur, program "Programlar ve Özellikler" listesinden kaldırılabilir.
 
 > **GitHub ile otomatik oluşturma:** Proje bir GitHub deposuna yüklenirse `.github/workflows/windows-kurulum.yml` dosyası kurulum dosyasını otomatik üretir (Actions → Windows Kurulum Dosyasi → Artifacts).
@@ -26,11 +26,25 @@ Oto galeriler için **internetsiz çalışan**, **şifre korumalı** bir Windows
 
 | Menü | İçerik |
 |---|---|
-| **Panel** | Stok değeri, aylık kâr grafiği, muayene/sigorta uyarıları, uzun süredir bekleyen araçlar |
-| **Stoktaki Araçlar** | Kart veya tablo görünümü, arama, marka/yakıt/vites/durum filtreleri, sıralama |
+| **Gösterge Paneli** | Stok değeri, aylık kâr grafiği, muayene/sigorta uyarıları, uzun süredir bekleyen araçlar |
+| **Stoktaki Araçlar** | Kart veya tablo görünümü, arama, filtreler, sıralama, Excel'e aktarma |
 | **Satılan Araçlar** | Satış geçmişi, araç başına kâr |
-| **Sözleşmeler** | Düzenlenen tüm satış sözleşmelerinin arşivi |
-| **Ayarlar** | Galeri bilgileri, sözleşme şablonu, yedekleme, güvenlik |
+| **Müşteri Rehberi** | Alıcılar ve galeriye araç satanlar; her kişinin aldığı / sattığı araçlar |
+| **Belge Arşivi** | Satış sözleşmeleri, kapora belgeleri ve alış sözleşmeleri |
+| **Raporlar** | Dönemsel satış, kâr, alış ve masraf özeti; muhasebeci için Excel raporu |
+| **Ayarlar** | Galeri bilgileri ve logo, belge şablonları, yedekleme, güvenlik |
+
+### Araç detayındaki "Belgeler" menüsü
+
+| Belge | Ne zaman kullanılır | Numara |
+|---|---|---|
+| **Satış Sözleşmesi** | Araç alıcıya satılırken | 2026-0001 |
+| **Kapora Belgesi** | Alıcı kapora bıraktığında (araç otomatik "Kaporalı" olur) | K-2026-0001 |
+| **Alış Sözleşmesi** | Galeri, aracı sahibinden satın alırken | A-2026-0001 |
+| **Müşteri Bilgi Kartı** | Müşteriye verilen tanıtım sayfası | — |
+
+- **İlan Metni:** Araç detayındaki "İlan Metni" butonu; sahibinden / arabam ve WhatsApp / Instagram için hazır başlık ve açıklama üretir, tek tıkla kopyalanır.
+- **Müşteri rehberi:** Satış, kapora ve alış kayıtlarındaki kişiler rehbere otomatik eklenir. Belgelerde **"Rehberden Seç"** ile bilgileri tek tıkla doldurabilirsiniz.
 
 ## 4. Araca özel satış sözleşmesi
 

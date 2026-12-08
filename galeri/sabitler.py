@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Oto Galeri Pro"
-APP_VERSION = "2.1"
+APP_VERSION = "2.2"
 
 
 # ── Klasörler ─────────────────────────────────────────────────────────
@@ -236,3 +236,33 @@ ALICI'nın haklı bir sebep olmaksızın sözleşmeden dönmesi hâlinde verilen
 Ekspertiz raporu ve bu sözleşmede yer alan kilometre beyanı sözleşmenin ayrılmaz parçasıdır.
 İşbu sözleşmeden doğacak uyuşmazlıklarda {mahkeme} Mahkemeleri ve İcra Daireleri yetkilidir.
 İşbu sözleşme {nusha} nüsha olarak düzenlenmiş, taraflarca okunarak imza altına alınmıştır."""
+
+# ── Belge türleri ─────────────────────────────────────────────────────
+# tür: (görünen ad, numara öneki, şablon ayar anahtarı)
+BELGE_TURLERI = {
+    "satis": ("Satış Sözleşmesi", "", "sozlesme_maddeleri"),
+    "kapora": ("Kapora Belgesi", "K-", "kapora_maddeleri"),
+    "alis": ("Alış Sözleşmesi", "A-", "alis_maddeleri"),
+}
+
+VARSAYILAN_KAPORA_MADDELERI = """ALICI, yukarıda bilgileri yazılı aracı satın almak amacıyla belirtilen tutarı kapora (bağlanma parası) olarak SATICI'ya ödemiştir; SATICI kaporayı teslim aldığını kabul eder.
+Kapora, satış bedelinden mahsup edilir. Kalan tutar en geç belirtilen son geçerlilik tarihine kadar ödenerek satış tamamlanır.
+SATICI, son geçerlilik tarihine kadar aracı başka bir kişiye satmamayı ve aracı ALICI adına ayırmayı taahhüt eder.
+ALICI'nın kendi kusuruyla süresi içinde satışı tamamlamaması veya vazgeçmesi hâlinde ödenen kapora SATICI'da kalır.
+SATICI'nın kendi kusuruyla satışı gerçekleştirmemesi hâlinde SATICI, aldığı kaporayı ve aynı tutarda ilave bir bedeli (toplam iki katı) ALICI'ya iade eder.
+Satış, noter huzurunda yapılacak satış ve devir işlemiyle tamamlanır. Aracın satış bedeli ve diğer şartlar bu belgede belirtildiği gibidir.
+İşbu belgeden doğacak uyuşmazlıklarda {mahkeme} Mahkemeleri ve İcra Daireleri yetkilidir.
+İşbu belge {nusha} nüsha olarak düzenlenmiş, taraflarca okunarak imza altına alınmıştır."""
+
+VARSAYILAN_ALIS_MADDELERI = """İşbu sözleşmenin konusu, yukarıda bilgileri yazılı aracın SATICI tarafından ALICI (galeri)'ya, belirtilen bedel ve şartlarla satışıdır.
+SATICI, aracın yasal maliki olduğunu veya satış için yasal yetkiye sahip olduğunu; araç üzerinde bu sözleşmede belirtilenler dışında rehin, haciz, tedbir, yakalama veya trafikten men kaydı bulunmadığını beyan ve taahhüt eder.
+SATICI, aracın hasar, boya / değişen ve kilometre bilgilerini doğru beyan ettiğini; kilometrenin oynanmadığını ve beyan edilmemiş ağır hasar, sel, yangın veya pert kaydı bulunmadığını kabul eder.
+Beyanların gerçeğe aykırı çıkması hâlinde ALICI sözleşmeden dönme ve ödediği bedelin iadesi ile doğan zararlarının tazminini talep etme hakkına sahiptir.
+Aracın teslim tarihine kadar doğmuş vergi, trafik cezası, köprü/otoyol geçiş ihlali ve benzeri tüm borçlar SATICI'ya; teslimden sonra doğanlar ALICI'ya aittir.
+Aracın mülkiyeti noter huzurunda yapılacak satış ve devir işlemiyle ALICI'ya geçer. SATICI, devir için gerekli belgeleri eksiksiz teslim etmeyi ve noterde hazır bulunmayı taahhüt eder.
+Satış bedeli, belirtilen ödeme şekliyle ve noter devri sırasında / sonrasında SATICI'ya ödenir.
+İşbu sözleşmeden doğacak uyuşmazlıklarda {mahkeme} Mahkemeleri ve İcra Daireleri yetkilidir.
+İşbu sözleşme {nusha} nüsha olarak düzenlenmiş, taraflarca okunarak imza altına alınmıştır."""
+
+VARSAYILAN_MADDELER = {"satis": VARSAYILAN_SOZLESME_MADDELERI, "kapora": VARSAYILAN_KAPORA_MADDELERI,
+                       "alis": VARSAYILAN_ALIS_MADDELERI}

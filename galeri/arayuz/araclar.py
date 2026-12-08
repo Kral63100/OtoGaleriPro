@@ -38,8 +38,13 @@ def arac_menusu(ana, a, parent):
     m.addAction(ikon("duzenle"), "Düzenle", lambda: ana.duzenle(aid))
     if a["durum"] != "Satıldı":
         m.addAction(ikon("etiket"), "Satış Yap", lambda: ana.satis(aid))
-    m.addAction(ikon("sozlesme"), "Satış Sözleşmesi Hazırla", lambda: ana.sozlesme(aid))
+    m.addSeparator()
+    m.addAction(ikon("sozlesme"), "Satış Sözleşmesi", lambda: ana.sozlesme(aid))
+    if a["durum"] != "Satıldı":
+        m.addAction(ikon("cuzdan"), "Kapora Belgesi", lambda: ana.kapora(aid))
+    m.addAction(ikon("takas"), "Alış Sözleşmesi", lambda: ana.alis_sozlesmesi(aid))
     m.addAction(ikon("yazdir"), "Müşteri Bilgi Kartı", lambda: ana.bilgi_karti(aid))
+    m.addAction(ikon("etiket"), "İlan Metni", lambda: ana.ilan(aid))
     m.addSeparator()
     m.addAction(ikon("sil", R["kirmizi"]), "Sil", lambda: ana.sil(aid))
     return m

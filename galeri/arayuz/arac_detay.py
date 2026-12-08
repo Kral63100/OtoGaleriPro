@@ -6,14 +6,14 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QShortcut, QKeySequence
-from PySide6.QtWidgets import (QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QTabWidget,
+from PySide6.QtWidgets import (QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu, QScrollArea, QTabWidget,
                                QVBoxLayout, QWidget)
 
-from ..sabitler import BELGE, DONANIM, EKS_DURUM, EKS_RENK, FIELDS, FMAP, PARCALAR, R, TEKNIK
+from ..sabitler import BELGE, BELGE_TURLERI, DONANIM, EKS_DURUM, EKS_RENK, FIELDS, FMAP, PARCALAR, R, TEKNIK
 from ..yardimci import arac_basligi, dosya_ac, gun_sayisi, maliyet, para, sayi, tarih
 from .bilesenler import (EkspertizSema, FotoGaleri, Kart, Rozet, buton, durum_rozeti, etiket, plaka_rozeti,
                          renk_aciklamasi, soru, bildirim)
-from .tema import ikon_pixmap
+from .tema import ikon, ikon_pixmap
 
 
 def alan_goster(a: dict, key: str) -> str:
@@ -185,10 +185,19 @@ class AracDetay(QDialog):
         else:
             b2 = buton("Satış Yap", "etiket", "basari")
             b2.clicked.connect(self.satis)
-        b3 = buton("Satış Sözleşmesi", "sozlesme")
-        b3.clicked.connect(self.sozlesme)
-        b4 = buton("Bilgi Kartı", "yazdir")
-        b4.clicked.connect(lambda: self.ana.bilgi_karti(self.aid, self))
+        b3 = buton("Belgeler", "sozlesme")
+        b3.setToolTip("Satış sözleşmesi, kapora belgesi, alış sözleşmesi, bilgi kartı")
+        m = QMenu(b3)
+        m.addAction(ikon("sozlesme"), "Satış Sözleşmesi", self.sozlesme)
+        ak = m.addAction(ikon("cuzdan"), "Kapora Belgesi", lambda: self._belge("kapora"))
+        ak.setEnabled(not satildi)
+        m.addAction(ikon("takas"), "Alış Sözleşmesi (araç sahibinden)", lambda: self._belge("alis"))
+        m.addSeparator()
+        m.addAction(ikon("yazdir"), "Müşteri Bilgi Kartı", lambda: self.ana.bilgi_karti(self.aid, self))
+        b3.setMenu(m)
+        b4 = buton("İlan Metni", "etiket")
+        b4.setToolTip("sahibinden.com / arabam.com / WhatsApp için hazır ilan metni")
+        b4.clicked.connect(lambda: self.ana.ilan(self.aid, self))
         b5 = buton("Sil", "sil", "tehlike")
         b5.clicked.connect(self.sil)
         gg = QGridLayout()
@@ -297,14 +306,17 @@ class AracDetay(QDialog):
         w = QWidget()
         v = QVBoxLayout(w)
         liste = self.db.sozlesmeler(self.aid)
+        h = QHBoxLayout()
         if not liste:
-            v.addWidget(etiket("Bu araç için henüz satış sözleşmesi düzenlenmedi.", "Soluk"))
-            b = buton("Sözleşme Hazırla", "sozlesme", "birincil")
-            b.clicked.connect(self.sozlesme)
-            h = QHBoxLayout()
+            v.addWidget(etiket("Bu araç için henüz belge düzenlenmedi.", "Soluk"))
+        for tur, et, ik in (("satis", "Satış Sözleşmesi", "sozlesme"), ("kapora", "Kapora Belgesi", "cuzdan"),
+                            ("alis", "Alış Sözleşmesi", "takas")):
+            b = buton(f"Yeni {et}", ik)
+            b.clicked.connect(lambda _=None, t=tur: self._belge(t))
+            b.setEnabled(not (tur == "kapora" and self.a["durum"] == "Satıldı"))
             h.addWidget(b)
-            h.addStretch()
-            v.addLayout(h)
+        h.addStretch()
+        v.addLayout(h)
         for s in liste:
             fr = QFrame()
             fr.setStyleSheet(f"QFrame{{border:1px solid {R['kenar']}; border-radius:10px;}} QLabel{{border:none;}}")
@@ -315,8 +327,9 @@ class AracDetay(QDialog):
             h.addWidget(il)
             vv = QVBoxLayout()
             vv.setSpacing(0)
-            vv.addWidget(etiket(f"Sözleşme No {s['no']}", "Deger"))
-            vv.addWidget(etiket(f"{s['tarih']}  •  Alıcı: {s.get('alici') or '—'}  •  {para(s.get('bedel'))}", "KucukSoluk"))
+            ad = BELGE_TURLERI.get(s.get("tur") or "satis", ("Belge",))[0]
+            vv.addWidget(etiket(f"{ad}  •  No {s['no']}", "Deger"))
+            vv.addWidget(etiket(f"{s['tarih']}  •  {s.get('alici') or '—'}  •  {para(s.get('bedel'))}", "KucukSoluk"))
             h.addLayout(vv, 1)
             ac = buton("Aç / Yazdır", "yazdir")
             ac.clicked.connect(lambda _=None, ss=s: self._sozlesme_ac(ss))
@@ -357,7 +370,14 @@ class AracDetay(QDialog):
         self.yukle()
 
     def _sozlesme_ac(self, s):
-        self.ana.sozlesme(self.aid, self, kayit=s)
+        self.ana.belge_ac(s, self)
+        self.yukle()
+
+    def _belge(self, tur):
+        if tur == "kapora":
+            self.ana.kapora(self.aid, self)
+        else:
+            self.ana.belge(tur, self.aid, self)
         self.yukle()
 
     def satis_geri(self):

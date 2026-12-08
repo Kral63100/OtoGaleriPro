@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """Ana pencere: yan menü, sayfalar, ortak işlemler (ekle, düzenle, sat, sözleşme, sil, yedek, kilit)."""
 
-import csv
 import json
 import time
 from datetime import date, datetime
@@ -13,8 +12,8 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QDialog, QFileDialog,
                                QMainWindow, QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
 from .. import belgeler
-from ..sabitler import APP_NAME, APP_VERSION, FIELDS, PARCALAR, R, kaynak
-from ..yardimci import arac_basligi, dosya_ac, maliyet, tarih
+from ..sabitler import APP_NAME, APP_VERSION, BELGE_TURLERI, CIKTI, FIELDS, PARCALAR, R, kaynak
+from ..yardimci import arac_basligi, dosya_ac, maliyet
 from ..yedekleme import YedekYoneticisi
 from .arac_detay import AracDetay, alan_goster
 from .arac_formu import AracFormu
@@ -25,7 +24,11 @@ from .bilesenler import logo_pixmap
 from .bilesenler import bildirim, etiket, hata, soru
 from .giris import GirisPenceresi
 from .panel import PanelSayfasi
-from .satis import BelgeOnizleme, SatisPenceresi, SozlesmePenceresi
+from .belge_editoru import EDITORLER
+from .ilan import IlanPenceresi
+from .musteriler import MusterilerSayfasi
+from .raporlar import RaporlarSayfasi
+from .satis import BelgeOnizleme, SatisPenceresi
 from .sozlesmeler import SozlesmelerSayfasi
 from .tema import ikon
 
@@ -90,9 +93,12 @@ class AnaPencere(QMainWindow):
         self.panel = PanelSayfasi(self)
         self.stok = AraclarSayfasi(self, "stok")
         self.satilan = AraclarSayfasi(self, "satilan")
+        self.musteriler = MusterilerSayfasi(self)
         self.sozlesmeler = SozlesmelerSayfasi(self)
+        self.raporlar = RaporlarSayfasi(self)
         self.ayarlar = AyarlarSayfasi(self)
-        self.sayfalar = [self.panel, self.stok, self.satilan, self.sozlesmeler, self.ayarlar]
+        self.sayfalar = [self.panel, self.stok, self.satilan, self.musteriler, self.sozlesmeler, self.raporlar,
+                         self.ayarlar]
         for s in self.sayfalar:
             self.yigin.addWidget(s)
         self.nav_grp.idClicked.connect(self.sayfa_ac)
@@ -103,7 +109,7 @@ class AnaPencere(QMainWindow):
         QShortcut(QKeySequence("F5"), self, self.veri_degisti)
         QShortcut(QKeySequence("Ctrl+L"), self, self.kilitle)
         QShortcut(QKeySequence("Ctrl+B"), self, self.simdi_yedekle)
-        for i in range(5):
+        for i in range(len(self.sayfalar)):
             QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, lambda i=i: self.sayfa_ac(i))
 
         QApplication.instance().installEventFilter(self)
@@ -149,17 +155,17 @@ class AnaPencere(QMainWindow):
         v.addWidget(etiket("MENÜ", "MenuBaslik"))
         self.nav_grp = QButtonGroup(self)
         self.nav = []
-        for i, (metin, ik) in enumerate((("Gösterge Paneli", "panel"), ("Stoktaki Araçlar", "araba"),
-                                         ("Satılan Araçlar", "satildi"), ("Sözleşmeler", "sozlesme"))):
-            b = NavButon(metin, ik)
-            self.nav_grp.addButton(b, i)
+        menu = [("Gösterge Paneli", "panel"), ("Stoktaki Araçlar", "araba"), ("Satılan Araçlar", "satildi"),
+                ("Müşteri Rehberi", "kullanici"), ("Belge Arşivi", "sozlesme"),
+                None, ("Raporlar", "yukari"), ("Ayarlar && Yedekleme", "ayarlar")]
+        for metin_ik in menu:
+            if metin_ik is None:
+                v.addWidget(etiket("YÖNETİM", "MenuBaslik"))
+                continue
+            b = NavButon(*metin_ik)
+            self.nav_grp.addButton(b, len(self.nav))
             self.nav.append(b)
             v.addWidget(b)
-        v.addWidget(etiket("YÖNETİM", "MenuBaslik"))
-        b = NavButon("Ayarlar && Yedekleme", "ayarlar")
-        self.nav_grp.addButton(b, 4)
-        self.nav.append(b)
-        v.addWidget(b)
         v.addStretch()
 
         kutu = QFrame()
@@ -228,7 +234,8 @@ class AnaPencere(QMainWindow):
             s.yenile(self.araclar)
         self.nav[1].sayi(sum(1 for a in self.araclar if a["durum"] != "Satıldı"))
         self.nav[2].sayi(sum(1 for a in self.araclar if a["durum"] == "Satıldı"))
-        self.nav[3].sayi(len(self.sozlesmeler.liste))
+        self.nav[3].sayi(len(self.musteriler.tum))
+        self.nav[4].sayi(len(self.sozlesmeler.liste))
         self._yedek_etiketi()
 
     def _yedek_etiketi(self):
@@ -285,15 +292,35 @@ class AnaPencere(QMainWindow):
             self.sozlesme(aid, parent)
         return True
 
-    def sozlesme(self, aid, parent=None, kayit=None):
+    def belge(self, tur, aid, parent=None, kayit=None):
+        """tur: satis | kapora | alis — araca özel belge düzenleyicisini açar."""
         if kayit is None:
-            onceki = self.db.sozlesmeler(aid)
-            if onceki and soru(parent or self, "Mevcut sözleşme",
-                               f"Bu araç için {onceki[0]['no']} numaralı sözleşme zaten var. Onu mu açmak istersiniz?",
-                               "Mevcut sözleşmeyi aç", "Yeni sözleşme"):
+            onceki = self.db.sozlesmeler(aid, tur)
+            ad = BELGE_TURLERI[tur][0].lower()
+            if onceki and soru(parent or self, "Mevcut belge",
+                               f"Bu araç için {onceki[0]['no']} numaralı {ad} zaten var. Onu mu açmak istersiniz?",
+                               "Mevcut belgeyi aç", "Yeni oluştur"):
                 kayit = onceki[0]
-        SozlesmePenceresi(self, aid, parent, kayit).exec()
+        EDITORLER[tur](self, aid, parent, kayit).exec()
         self.veri_degisti()
+
+    def sozlesme(self, aid, parent=None, kayit=None):
+        self.belge("satis", aid, parent, kayit)
+
+    def kapora(self, aid, parent=None):
+        a = self.db.arac(aid)
+        if a["durum"] == "Satıldı":
+            return bildirim(parent or self, "Bu araç satılmış; kapora belgesi düzenlenemez.", "uyari")
+        self.belge("kapora", aid, parent)
+
+    def alis_sozlesmesi(self, aid, parent=None):
+        self.belge("alis", aid, parent)
+
+    def belge_ac(self, kayit, parent=None):
+        self.belge(kayit.get("tur") or "satis", kayit["arac_id"], parent, kayit)
+
+    def ilan(self, aid, parent=None):
+        IlanPenceresi(self, aid, parent).exec()
 
     def bilgi_karti(self, aid, parent=None):
         a = self.db.arac(aid)
@@ -315,33 +342,35 @@ class AnaPencere(QMainWindow):
         return True
 
     def disa_aktar(self):
-        yol, _ = QFileDialog.getSaveFileName(self, "Excel (CSV) olarak kaydet",
-                                             f"Arac_Listesi_{date.today():%Y%m%d}.csv", "CSV - Excel (*.csv)")
+        yol, _ = QFileDialog.getSaveFileName(self, "Excel olarak kaydet", str(CIKTI / f"Arac_Listesi_{date.today():%Y%m%d}.xlsx"),
+                                             "Excel Dosyası (*.xlsx)")
         if not yol:
             return
-        with open(yol, "w", newline="", encoding="utf-8-sig") as f:
-            w = csv.writer(f, delimiter=";")
-            w.writerow(["ID"] + [x[1] for x in FIELDS] + ["Diğer Masraflar", "Toplam Maliyet", "Kâr", "Donanım",
-                                                          "Boyalı / Değişen", "Fotoğraf"])
-            for a in self.db.araclar():
-                satir = [a["id"]]
-                for key, _, kind, _, _ in FIELDS:
-                    v = a.get(key)
-                    if kind == "date":
-                        v = tarih(v)
-                    elif kind == "money" and v is not None:
-                        v = f"{v:.2f}".replace(".", ",")
-                    satir.append("" if v is None else v)
-                mal = maliyet(a)
-                kr = (a["satis_fiyati"] - mal) if a.get("satis_fiyati") else ""
-                eks = json.loads(a.get("ekspertiz") or "{}")
-                satir += [f"{a['masraf_toplam']:.2f}".replace(".", ","), f"{mal:.2f}".replace(".", ","),
-                          f"{kr:.2f}".replace(".", ",") if kr != "" else "",
-                          ", ".join(json.loads(a.get("donanim") or "[]")),
-                          ", ".join(f"{PARCALAR[k]}: {v}" for k, v in eks.items() if k in PARCALAR and v not in ("Orijinal", "Bilinmiyor")),
-                          a["foto_sayisi"]]
-                w.writerow(satir)
-        bildirim(self, "Liste Excel dosyası olarak kaydedildi.")
+        if not yol.lower().endswith(".xlsx"):
+            yol += ".xlsx"
+        from openpyxl import Workbook
+        from ..rapor import _d, _sayfa
+        basliklar = [x[1] for x in FIELDS] + ["Diğer Masraflar", "Toplam Maliyet", "Kâr", "Donanım", "Boyalı / Değişen",
+                                              "Fotoğraf"]
+        para_s = tuple(i + 1 for i, x in enumerate(FIELDS) if x[2] == "money") + (len(FIELDS) + 1, len(FIELDS) + 2, len(FIELDS) + 3)
+        tarih_s = tuple(i + 1 for i, x in enumerate(FIELDS) if x[2] == "date")
+        satirlar = []
+        for a in self.db.araclar():
+            satir = [_d(a.get(k)) if kind == "date" else a.get(k) for k, _, kind, _, _ in FIELDS]
+            mal = maliyet(a)
+            eks = json.loads(a.get("ekspertiz") or "{}")
+            satir += [a["masraf_toplam"], mal, (a["satis_fiyati"] - mal) if a.get("satis_fiyati") else None,
+                      ", ".join(json.loads(a.get("donanim") or "[]")),
+                      ", ".join(f"{PARCALAR[k]}: {v}" for k, v in eks.items() if k in PARCALAR and v not in ("Orijinal", "Bilinmiyor")),
+                      a["foto_sayisi"]]
+            satirlar.append(satir)
+        wb = Workbook()
+        _sayfa(wb, "Araçlar", basliklar, satirlar, para_s, tarih_s, ilk=True)
+        try:
+            wb.save(yol)
+        except PermissionError:
+            return hata(self, "Kaydedilemedi", "Dosya Excel'de açık olabilir. Kapatıp tekrar deneyin.")
+        bildirim(self, "Araç listesi Excel dosyası olarak kaydedildi.")
         dosya_ac(yol)
 
     # ── yedekleme ──

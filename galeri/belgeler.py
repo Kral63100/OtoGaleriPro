@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Belge üretimi: Araç Satış Sözleşmesi ve Müşteri Bilgi Kartı (HTML → yazdır / PDF)."""
+"""Belge üretimi: Satış / Kapora / Alış sözleşmeleri ve Müşteri Bilgi Kartı (HTML → yazdır / PDF)."""
 
 import html
 import json
@@ -9,7 +9,8 @@ from PySide6.QtCore import QMarginsF, QSizeF
 from PySide6.QtGui import QFont, QPageLayout, QPageSize, QTextDocument
 from PySide6.QtPrintSupport import QPrinter
 
-from .sabitler import APP_NAME, EKS_RENK, FMAP, FOTO, PARCALAR, VARSAYILAN_SOZLESME_MADDELERI, DONANIM
+from .sabitler import (APP_NAME, DONANIM, EKS_RENK, FMAP, FOTO, PARCALAR, VARSAYILAN_ALIS_MADDELERI,
+                       VARSAYILAN_KAPORA_MADDELERI, VARSAYILAN_SOZLESME_MADDELERI)
 from .yardimci import arac_basligi, para, para_yaziyla, sayi, tarih
 
 e = lambda v: html.escape(str(v if v not in (None, "") else "—"))
@@ -57,59 +58,60 @@ def logo_img(g: dict) -> str:
     return f'<img src="{uri}" width="{gen}" height="{yuk}">'
 
 
-def sozlesme_html(g: dict, a: dict, s: dict, sablon: str = None) -> str:
-    """g: galeri bilgileri, a: araç kaydı, s: sözleşme formu değerleri."""
-    sablon = sablon or VARSAYILAN_SOZLESME_MADDELERI
-    satici = g.get("galeri_unvan") or g.get("galeri_adi") or "SATICI"
-    bedel = s.get("satis_fiyati") or 0
-    kapora = s.get("kapora") or 0
-    takas = s.get("takas_bedeli") or 0
-    kalan = s.get("kalan_odeme") or 0
-    pesin = max(bedel - kapora - takas - kalan, 0)
+def galeri_unvani(g: dict) -> str:
+    return g.get("galeri_unvan") or g.get("galeri_adi") or "GALERİ"
 
-    # Üst bilgi
+
+def _ust_bilgi(g: dict, no_etiket: str, s: dict, baslik: str, alt: str) -> str:
+    unvan = galeri_unvani(g)
     alt_bilgi = " • ".join(x for x in [g.get("galeri_adres"), g.get("galeri_tel"), g.get("galeri_eposta")] if x)
     resmi = " • ".join(x for x in [
         f"V.D.: {g['galeri_vd']}" if g.get("galeri_vd") else "",
         f"V.No: {g['galeri_vno']}" if g.get("galeri_vno") else "",
         f"MERSİS: {g['galeri_mersis']}" if g.get("galeri_mersis") else "",
         f"Yetki Belgesi: {g['galeri_yetki_no']}" if g.get("galeri_yetki_no") else ""] if x)
-    h = f"""<html><body style="font-size:9pt; color:#0f172a;">
-<table width="100%" cellspacing="0" cellpadding="0"><tr>
-{('<td width="' + str(logo_img_gen(g) + 14) + '" valign="middle">' + logo_img(g) + '</td>') if g.get('_logo') else ''}
-<td valign="middle"><span style="font-size:15pt; font-weight:bold; color:{KOYU};">{html.escape(g.get('galeri_adi') or satici)}</span><br>
-<span style="font-size:8pt; color:#475569;">{html.escape(satici if g.get('galeri_unvan') else '')}</span><br>
+    logo = (f'<td width="{logo_img_gen(g) + 14}" valign="middle">{logo_img(g)}</td>') if g.get("_logo") else ""
+    return f"""<html><body style="font-size:9pt; color:#0f172a;">
+<table width="100%" cellspacing="0" cellpadding="0"><tr>{logo}
+<td valign="middle"><span style="font-size:15pt; font-weight:bold; color:{KOYU};">{html.escape(g.get('galeri_adi') or unvan)}</span><br>
+<span style="font-size:8pt; color:#475569;">{html.escape(unvan if g.get('galeri_unvan') else '')}</span><br>
 <span style="font-size:8pt; color:#475569;">{html.escape(alt_bilgi)}</span><br>
 <span style="font-size:8pt; color:#475569;">{html.escape(resmi)}</span></td>
 <td width="150" align="right" valign="middle" style="font-size:9pt; white-space:nowrap;">
-<span style="color:#475569;">Sözleşme No</span><br><span style="font-size:13pt; font-weight:bold; color:{KOYU};">{e(s.get('no'))}</span><br>
+<span style="color:#475569;">{html.escape(no_etiket)}</span><br><span style="font-size:13pt; font-weight:bold; color:{KOYU};">{e(s.get('no'))}</span><br>
 <span style="color:#475569;">Tarih:</span> <b>{e(s.get('tarih'))}</b></td></tr></table>
 <hr style="height:2px; background-color:{KOYU}; border:none;">
-<p align="center" style="font-size:14pt; font-weight:bold; margin-top:8px; margin-bottom:2px; color:{KOYU};">
-İKİNCİ EL MOTORLU KARA TAŞITI SATIŞ SÖZLEŞMESİ</p>
-<p align="center" style="font-size:8pt; color:#64748b; margin-top:0;">{e(a.get('plaka'))} plakalı {html.escape(arac_basligi(a))}</p>
+<p align="center" style="font-size:14pt; font-weight:bold; margin-top:8px; margin-bottom:2px; color:{KOYU};">{html.escape(baslik)}</p>
+<p align="center" style="font-size:8pt; color:#64748b; margin-top:0;">{html.escape(alt)}</p>
 """
-    # 1. Taraflar
-    h += _baslik(1, "TARAFLAR")
-    h += f'<table width="100%" cellspacing="0" cellpadding="5" style="border-collapse:collapse;">'
-    h += (f'<tr><td width="50%" bgcolor="{KOYU}" style="color:white; font-weight:bold; border:1px solid {KOYU};">SATICI</td>'
-          f'<td width="50%" bgcolor="{KOYU}" style="color:white; font-weight:bold; border:1px solid {KOYU};">ALICI</td></tr>')
-    sol = [("Unvan", satici), ("Yetkili", g.get("galeri_yetkili")),
-           ("Vergi D. / No", " / ".join(x for x in [g.get("galeri_vd"), g.get("galeri_vno")] if x)),
-           ("Telefon", g.get("galeri_tel")), ("Adres", g.get("galeri_adres"))]
-    sag = [("Ad Soyad / Unvan", s.get("alici_ad")), ("TC Kimlik / Vergi No", s.get("alici_tc")),
-           ("", ""), ("Telefon", s.get("alici_tel")), ("Adres", s.get("alici_adres"))]
 
+
+def _galeri_satirlari(g):
+    return [("Unvan", galeri_unvani(g)), ("Yetkili", g.get("galeri_yetkili")),
+            ("Vergi D. / No", " / ".join(x for x in [g.get("galeri_vd"), g.get("galeri_vno")] if x)),
+            ("Telefon", g.get("galeri_tel")), ("Adres", g.get("galeri_adres"))]
+
+
+def _kisi_satirlari(ad, tc, tel, adres, iban=None):
+    r = [("Ad Soyad / Unvan", ad), ("TC Kimlik / Vergi No", tc), ("Telefon", tel), ("Adres", adres)]
+    if iban is not None:
+        r.append(("IBAN", iban))
+    return r
+
+
+def _taraflar(sol_baslik, sol, sag_baslik, sag):
     def hucre(liste):
         return "<br>".join(f'<span style="color:#64748b; font-size:8pt;">{html.escape(k)}:</span> <b>{e(v)}</b>'
                            for k, v in liste if k)
+    return (f'<table width="100%" cellspacing="0" cellpadding="5" style="border-collapse:collapse;">'
+            f'<tr><td width="50%" bgcolor="{KOYU}" style="color:white; font-weight:bold; border:1px solid {KOYU};">{sol_baslik}</td>'
+            f'<td width="50%" bgcolor="{KOYU}" style="color:white; font-weight:bold; border:1px solid {KOYU};">{sag_baslik}</td></tr>'
+            f'<tr><td valign="top" style="border:1px solid {CIZGI};">{hucre(sol)}</td>'
+            f'<td valign="top" style="border:1px solid {CIZGI};">{hucre(sag)}</td></tr></table>')
 
-    h += (f'<tr><td valign="top" style="border:1px solid {CIZGI};">{hucre(sol)}</td>'
-          f'<td valign="top" style="border:1px solid {CIZGI};">{hucre(sag)}</td></tr></table>')
 
-    # 2. Araç
-    h += _baslik(2, "SATIŞA KONU ARAÇ")
-    arac_satir = [
+def _arac_tablosu(a, km):
+    return _tablo([
         ("Plaka", f"<b>{e(a.get('plaka'))}</b>"), ("Marka", e(a.get("marka"))),
         ("Model / Paket", e(" ".join(x for x in [a.get("model"), a.get("paket")] if x))),
         ("Model Yılı", e(a.get("model_yili"))),
@@ -119,20 +121,19 @@ def sozlesme_html(g: dict, a: dict, s: dict, sablon: str = None) -> str:
         ("Motor Hacmi / Gücü", e(" / ".join(x for x in [
             f"{a['motor_hacmi']} cc" if a.get("motor_hacmi") else "",
             f"{a['motor_gucu']} hp" if a.get("motor_gucu") else ""] if x))),
-        ("Kilometre (Teslimde)", e(sayi(s.get("teslim_km") or a.get("km")) + " km")),
+        ("Kilometre (Teslimde)", e(sayi(km) + " km" if km else None)),
         ("Ruhsat Sahibi", e(a.get("ruhsat_sahibi"))), ("Anahtar Sayısı", e(a.get("anahtar"))),
-    ]
-    h += _tablo(arac_satir)
+    ])
 
-    # 3. Hasar / ekspertiz
-    h += _baslik(3, "HASAR VE EKSPERTİZ BEYANI")
+
+def _hasar_bolumu(a, eks_dahil=True):
     eks = json.loads(a.get("ekspertiz") or "{}")
     kusurlu = [(PARCALAR[k], v) for k, v in eks.items() if k in PARCALAR and v not in ("Orijinal", "Bilinmiyor")]
     bilinmeyen = all(eks.get(k, "Bilinmiyor") == "Bilinmiyor" for k in PARCALAR)
-    h += _tablo([("Ağır Hasar Kaydı", e(a.get("agir_hasar") or "Hayır")),
-                 ("TRAMER Kaydı", e(para(a.get("tramer"), "Yok"))),
-                 ("Ekspertiz Firması", e(a.get("eks_firma"))), ("Ekspertiz Tarihi", e(tarih(a.get("eks_tarih"), "—")))])
-    if s.get("eks_dahil", True):
+    h = _tablo([("Ağır Hasar Kaydı", e(a.get("agir_hasar") or "Hayır")),
+                ("TRAMER Kaydı", e(para(a.get("tramer"), "Yok"))),
+                ("Ekspertiz Firması", e(a.get("eks_firma"))), ("Ekspertiz Tarihi", e(tarih(a.get("eks_tarih"), "—")))])
+    if eks_dahil:
         if bilinmeyen:
             metin = "Boya / değişen bilgisi ekspertiz raporunda belirtildiği gibidir."
         elif not kusurlu:
@@ -143,54 +144,145 @@ def sozlesme_html(g: dict, a: dict, s: dict, sablon: str = None) -> str:
         h += f'<p style="margin-top:4px;">{metin}</p>'
         if a.get("eks_not"):
             h += f'<p style="margin-top:2px; color:#475569;">Not: {e(a.get("eks_not"))}</p>'
+    return h
 
-    # 4. Bedel ve ödeme
-    h += _baslik(4, "SATIŞ BEDELİ VE ÖDEME")
-    h += (f'<table width="100%" cellspacing="0" cellpadding="6" style="border-collapse:collapse;">'
-          f'<tr><td width="30%" bgcolor="#eef2ff" style="border:1px solid {CIZGI}; font-weight:bold;">SATIŞ BEDELİ</td>'
-          f'<td bgcolor="#eef2ff" style="border:1px solid {CIZGI};"><span style="font-size:12pt; font-weight:bold; color:{KOYU};">'
-          f'{e(para(bedel))}</span><br><span style="font-size:8pt; color:#475569;">Yazıyla: {e(para_yaziyla(bedel))}</span></td></tr></table>')
-    odeme = [("Ödeme Şekli", e(s.get("odeme_sekli"))), ("Alınan Kapora", e(para(kapora or None))),
-             ("Takas Aracı", e(s.get("takas_arac"))), ("Takas Bedeli", e(para(takas or None))),
-             ("Peşin Ödenen", e(para(pesin or None))), ("Kalan Tutar", e(para(kalan or None))),
-             ("Kalan Ödeme Vadesi", e(s.get("vade_tarihi"))), ("IBAN", e(g.get("galeri_iban")))]
-    h += _tablo(odeme)
 
-    # 5. Teslim
-    h += _baslik(5, "TESLİM")
-    h += (f'<p>Araç; ruhsatı, {e(a.get("anahtar") or "2")} adet anahtarı ve ekspertiz raporu ile birlikte '
-          f'<b>{e(s.get("teslim_tarihi"))}</b> tarihinde, <b>{e(sayi(s.get("teslim_km") or a.get("km")))} km</b>\'de ALICI\'ya '
-          f'teslim edilecektir / edilmiştir.</p>')
+def _bedel_kutusu(etiket, tutar):
+    return (f'<table width="100%" cellspacing="0" cellpadding="6" style="border-collapse:collapse;">'
+            f'<tr><td width="30%" bgcolor="#eef2ff" style="border:1px solid {CIZGI}; font-weight:bold;">{html.escape(etiket)}</td>'
+            f'<td bgcolor="#eef2ff" style="border:1px solid {CIZGI};"><span style="font-size:12pt; font-weight:bold; color:{KOYU};">'
+            f'{e(para(tutar))}</span><br><span style="font-size:8pt; color:#475569;">Yazıyla: {e(para_yaziyla(tutar))}</span></td></tr></table>')
 
-    # 6. Genel şartlar
-    h += _baslik(6, "GENEL ŞARTLAR")
-    maddeler = [m.strip() for m in sablon.strip().splitlines() if m.strip()]
-    yerine = {"{mahkeme}": s.get("mahkeme") or "Satıcının bulunduğu yer",
-              "{nusha}": str(s.get("nusha") or 2), "{satici}": satici, "{alici}": s.get("alici_ad") or "ALICI"}
+
+def _maddeler(no, sablon, yerine):
+    h = _baslik(no, "GENEL ŞARTLAR")
     h += '<table width="100%" cellspacing="0" cellpadding="2">'
-    for i, m in enumerate(maddeler, 1):
+    for i, m in enumerate([m.strip() for m in sablon.strip().splitlines() if m.strip()], 1):
         for k, v in yerine.items():
             m = m.replace(k, v)
-        h += f'<tr><td width="7%" valign="top" style="white-space:nowrap;"><b>6.{i}</b></td><td style="text-align:justify;">{html.escape(m)}</td></tr>'
-    h += "</table>"
+        h += (f'<tr><td width="7%" valign="top" style="white-space:nowrap;"><b>{no}.{i}</b></td>'
+              f'<td style="text-align:justify;">{html.escape(m)}</td></tr>')
+    return h + "</table>"
 
-    # 7. Özel şartlar
-    if (s.get("ozel_sartlar") or "").strip():
-        h += _baslik(7, "ÖZEL ŞARTLAR")
-        h += '<p style="text-align:justify;">' + "<br>".join(html.escape(x) for x in s["ozel_sartlar"].strip().splitlines()) + "</p>"
 
-    # İmzalar
-    h += f"""<p style="margin-top:14px;">İşbu sözleşme {e(s.get('tarih'))} tarihinde taraflarca okunup kabul edilerek imzalanmıştır.</p>
+def _ozel_sartlar(no, metin):
+    if not (metin or "").strip():
+        return ""
+    return (_baslik(no, "ÖZEL ŞARTLAR") + '<p style="text-align:justify;">' +
+            "<br>".join(html.escape(x) for x in metin.strip().splitlines()) + "</p>")
+
+
+def _imzalar(s, sol_baslik, sol_ad, sol_alt, sol_imza, sag_baslik, sag_ad, sag_alt, sag_imza, belge="sözleşme"):
+    return f"""<p style="margin-top:14px;">İşbu {belge} {e(s.get('tarih'))} tarihinde taraflarca okunup kabul edilerek imzalanmıştır.</p>
 <table width="100%" cellspacing="0" cellpadding="8" style="margin-top:6px;"><tr>
-<td width="50%" align="center" style="border:1px solid {CIZGI};"><b>SATICI</b><br>{html.escape(satici)}<br>
-<span style="color:#64748b; font-size:8pt;">{html.escape(g.get('galeri_yetkili') or '')}</span><br><br><br><br>
-<span style="color:#94a3b8; font-size:8pt;">Kaşe / İmza</span></td>
-<td width="50%" align="center" style="border:1px solid {CIZGI};"><b>ALICI</b><br>{e(s.get('alici_ad'))}<br>
-<span style="color:#64748b; font-size:8pt;">TC: {e(s.get('alici_tc'))}</span><br><br><br><br>
-<span style="color:#94a3b8; font-size:8pt;">İmza</span></td></tr></table>
-<p align="center" style="font-size:7pt; color:#94a3b8; margin-top:10px;">Sözleşme No {e(s.get('no'))} • {APP_NAME} ile düzenlenmiştir.</p>
-</body></html>"""
-    return h
+<td width="50%" align="center" style="border:1px solid {CIZGI};"><b>{sol_baslik}</b><br>{e(sol_ad)}<br>
+<span style="color:#64748b; font-size:8pt;">{html.escape(sol_alt or '')}</span><br><br><br><br>
+<span style="color:#94a3b8; font-size:8pt;">{sol_imza}</span></td>
+<td width="50%" align="center" style="border:1px solid {CIZGI};"><b>{sag_baslik}</b><br>{e(sag_ad)}<br>
+<span style="color:#64748b; font-size:8pt;">{html.escape(sag_alt or '')}</span><br><br><br><br>
+<span style="color:#94a3b8; font-size:8pt;">{sag_imza}</span></td></tr></table>"""
+
+
+def _alt_not(s, ad):
+    return (f'<p align="center" style="font-size:7pt; color:#94a3b8; margin-top:10px;">{html.escape(ad)} No '
+            f'{e(s.get("no"))} • {APP_NAME} ile düzenlenmiştir.</p></body></html>')
+
+
+def _yerine(g, s, karsi):
+    return {"{mahkeme}": s.get("mahkeme") or "Satıcının bulunduğu yer", "{nusha}": str(s.get("nusha") or 2),
+            "{satici}": galeri_unvani(g), "{alici}": karsi or "ALICI"}
+
+
+# ── 1) Satış sözleşmesi ───────────────────────────────────────────────
+def sozlesme_html(g: dict, a: dict, s: dict, sablon: str = None) -> str:
+    """g: galeri bilgileri, a: araç kaydı, s: sözleşme formu değerleri."""
+    sablon = sablon or VARSAYILAN_SOZLESME_MADDELERI
+    bedel = s.get("satis_fiyati") or 0
+    kapora = s.get("kapora") or 0
+    takas = s.get("takas_bedeli") or 0
+    kalan = s.get("kalan_odeme") or 0
+    pesin = max(bedel - kapora - takas - kalan, 0)
+    km = s.get("teslim_km") or a.get("km")
+
+    h = _ust_bilgi(g, "Sözleşme No", s, "İKİNCİ EL MOTORLU KARA TAŞITI SATIŞ SÖZLEŞMESİ",
+                   f"{a.get('plaka') or ''} plakalı {arac_basligi(a)}")
+    h += _baslik(1, "TARAFLAR")
+    h += _taraflar("SATICI", _galeri_satirlari(g), "ALICI",
+                   _kisi_satirlari(s.get("alici_ad"), s.get("alici_tc"), s.get("alici_tel"), s.get("alici_adres")))
+    h += _baslik(2, "SATIŞA KONU ARAÇ") + _arac_tablosu(a, km)
+    h += _baslik(3, "HASAR VE EKSPERTİZ BEYANI") + _hasar_bolumu(a, s.get("eks_dahil", True))
+    h += _baslik(4, "SATIŞ BEDELİ VE ÖDEME") + _bedel_kutusu("SATIŞ BEDELİ", bedel)
+    h += _tablo([("Ödeme Şekli", e(s.get("odeme_sekli"))), ("Alınan Kapora", e(para(kapora or None))),
+                 ("Takas Aracı", e(s.get("takas_arac"))), ("Takas Bedeli", e(para(takas or None))),
+                 ("Peşin Ödenen", e(para(pesin or None))), ("Kalan Tutar", e(para(kalan or None))),
+                 ("Kalan Ödeme Vadesi", e(s.get("vade_tarihi"))), ("IBAN", e(g.get("galeri_iban")))])
+    h += _baslik(5, "TESLİM")
+    h += (f'<p>Araç; ruhsatı, {e(a.get("anahtar") or "2")} adet anahtarı ve ekspertiz raporu ile birlikte '
+          f'<b>{e(s.get("teslim_tarihi"))}</b> tarihinde, <b>{e(sayi(km))} km</b>\'de ALICI\'ya '
+          f'teslim edilecektir / edilmiştir.</p>')
+    h += _maddeler(6, sablon, _yerine(g, s, s.get("alici_ad")))
+    h += _ozel_sartlar(7, s.get("ozel_sartlar"))
+    h += _imzalar(s, "SATICI", galeri_unvani(g), g.get("galeri_yetkili"), "Kaşe / İmza",
+                  "ALICI", s.get("alici_ad"), f"TC: {s.get('alici_tc') or '—'}", "İmza")
+    return h + _alt_not(s, "Sözleşme")
+
+
+# ── 2) Kapora (ön satış) belgesi ──────────────────────────────────────
+def kapora_html(g: dict, a: dict, s: dict, sablon: str = None) -> str:
+    sablon = sablon or VARSAYILAN_KAPORA_MADDELERI
+    bedel = s.get("satis_fiyati") or 0
+    kapora = s.get("kapora") or 0
+    h = _ust_bilgi(g, "Belge No", s, "KAPORA (BAĞLANMA PARASI) VE ÖN SATIŞ BELGESİ",
+                   f"{a.get('plaka') or ''} plakalı {arac_basligi(a)}")
+    h += _baslik(1, "TARAFLAR")
+    h += _taraflar("SATICI (GALERİ)", _galeri_satirlari(g), "ALICI",
+                   _kisi_satirlari(s.get("alici_ad"), s.get("alici_tc"), s.get("alici_tel"), s.get("alici_adres")))
+    h += _baslik(2, "SATIŞA KONU ARAÇ") + _arac_tablosu(a, s.get("km") or a.get("km"))
+    h += _baslik(3, "HASAR BEYANI") + _hasar_bolumu(a, s.get("eks_dahil", True))
+    h += _baslik(4, "KAPORA VE SATIŞ BEDELİ") + _bedel_kutusu("ALINAN KAPORA", kapora)
+    h += _tablo([("Kapora Ödeme Şekli", e(s.get("kapora_odeme"))), ("Kapora Tarihi", e(s.get("tarih"))),
+                 ("Anlaşılan Satış Bedeli", f"<b>{e(para(bedel or None))}</b>"),
+                 ("Kalan Tutar", f"<b>{e(para(max(bedel - kapora, 0) or None))}</b>"),
+                 ("Son Geçerlilik Tarihi", f"<b>{e(s.get('son_tarih'))}</b>"), ("IBAN", e(g.get("galeri_iban")))])
+    if bedel:
+        h += f'<p style="margin-top:4px; color:#475569;">Satış bedeli yazıyla: {e(para_yaziyla(bedel))}</p>'
+    h += _maddeler(5, sablon, _yerine(g, s, s.get("alici_ad")))
+    h += _ozel_sartlar(6, s.get("ozel_sartlar"))
+    h += _imzalar(s, "SATICI (KAPORAYI ALAN)", galeri_unvani(g), g.get("galeri_yetkili"), "Kaşe / İmza",
+                  "ALICI (KAPORAYI VEREN)", s.get("alici_ad"), f"TC: {s.get('alici_tc') or '—'}", "İmza", "belge")
+    return h + _alt_not(s, "Kapora Belgesi")
+
+
+# ── 3) Alış sözleşmesi (galerinin araç satın alması) ──────────────────
+def alis_html(g: dict, a: dict, s: dict, sablon: str = None) -> str:
+    sablon = sablon or VARSAYILAN_ALIS_MADDELERI
+    bedel = s.get("alis_fiyati") or 0
+    km = s.get("teslim_km") or a.get("km")
+    h = _ust_bilgi(g, "Sözleşme No", s, "İKİNCİ EL MOTORLU KARA TAŞITI ALIŞ SÖZLEŞMESİ",
+                   f"{a.get('plaka') or ''} plakalı {arac_basligi(a)}")
+    h += _baslik(1, "TARAFLAR")
+    h += _taraflar("SATICI (ARAÇ SAHİBİ)",
+                   _kisi_satirlari(s.get("satici_ad"), s.get("satici_tc"), s.get("satici_tel"), s.get("satici_adres"),
+                                   s.get("satici_iban") or ""),
+                   "ALICI (GALERİ)", _galeri_satirlari(g))
+    h += _baslik(2, "SATIN ALINAN ARAÇ") + _arac_tablosu(a, km)
+    h += _baslik(3, "SATICININ HASAR VE DURUM BEYANI") + _hasar_bolumu(a, s.get("eks_dahil", True))
+    h += _tablo([("Rehin / Haciz", e(s.get("rehin") or a.get("rehin") or "Yok")),
+                 ("Kilometre Beyanı", e(sayi(km) + " km" if km else None))])
+    h += _baslik(4, "ALIŞ BEDELİ VE ÖDEME") + _bedel_kutusu("ALIŞ BEDELİ", bedel)
+    h += _tablo([("Ödeme Şekli", e(s.get("alis_odeme"))), ("Ödeme Tarihi", e(s.get("odeme_tarihi"))),
+                 ("Ödenecek IBAN", e(s.get("satici_iban"))), ("Teslim Tarihi", e(s.get("teslim_tarihi")))])
+    h += _baslik(5, "TESLİM VE BELGELER")
+    h += (f'<p>SATICI aracı; ruhsatı, {e(a.get("anahtar") or "2")} adet anahtarı ve varsa servis / bakım kayıtları ile birlikte '
+          f'<b>{e(s.get("teslim_tarihi"))}</b> tarihinde, <b>{e(sayi(km))} km</b>\'de ALICI\'ya teslim eder / etmiştir.</p>')
+    h += _maddeler(6, sablon, {**_yerine(g, s, galeri_unvani(g)), "{satici}": s.get("satici_ad") or "SATICI"})
+    h += _ozel_sartlar(7, s.get("ozel_sartlar"))
+    h += _imzalar(s, "SATICI (ARAÇ SAHİBİ)", s.get("satici_ad"), f"TC: {s.get('satici_tc') or '—'}", "İmza",
+                  "ALICI (GALERİ)", galeri_unvani(g), g.get("galeri_yetkili"), "Kaşe / İmza")
+    return h + _alt_not(s, "Sözleşme")
+
+
+BELGE_HTML = {"satis": sozlesme_html, "kapora": kapora_html, "alis": alis_html}
 
 
 def bilgi_karti_html(g: dict, a: dict, fotolar, alan_goster) -> str:

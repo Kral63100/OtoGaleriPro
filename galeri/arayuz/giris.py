@@ -4,7 +4,7 @@
 import time
 
 from PySide6.QtCore import QPointF, Qt, QTimer
-from PySide6.QtGui import QColor, QGuiApplication, QLinearGradient, QPainter, QPixmap
+from PySide6.QtGui import QColor, QGuiApplication, QIcon, QLinearGradient, QPainter, QPixmap
 from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget)
 
 from ..sabitler import APP_NAME, APP_VERSION, R, kaynak
@@ -86,7 +86,7 @@ class GirisPenceresi(QDialog):
         self.db = db
         self.kurulum = not db.ayar("sifre")
         self.setWindowTitle(APP_NAME + (" — Kilitli" if kilit_modu else ""))
-        self.setWindowIcon(ikon("araba"))
+        self.setWindowIcon(QIcon(str(kaynak("galeri.ico"))))
         self.setFixedSize(900, 580)
         self.setStyleSheet("QDialog{background: white;}")
         ana = QHBoxLayout(self)

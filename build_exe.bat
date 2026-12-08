@@ -3,7 +3,7 @@ chcp 65001 >nul
 title Oto Galeri Pro - Kurulum Dosyasi Olusturucu
 cd /d "%~dp0"
 echo ==================================================
-echo   OTO GALERI PRO v2.1 - EXE + KURULUM SIHIRBAZI
+echo   OTO GALERI PRO v2.2 - EXE + KURULUM SIHIRBAZI
 echo ==================================================
 echo.
 where python >nul 2>nul
@@ -50,7 +50,7 @@ if errorlevel 1 ( echo [HATA] Kurulum dosyasi olusturulamadi. & pause & exit /b 
 echo.
 echo ==================================================
 echo   TAMAMLANDI!
-echo   Kurulum dosyasi: %cd%\Kurulum\OtoGaleriPro_Kurulum_2.1.exe
+echo   Kurulum dosyasi: %cd%\Kurulum\OtoGaleriPro_Kurulum_2.2.exe
 echo ==================================================
 explorer Kurulum
 pause

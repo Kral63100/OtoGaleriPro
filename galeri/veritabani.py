@@ -10,8 +10,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from .sabitler import FIELDS, FOTO
-from .yardimci import kucuk_resim_yolu
+from .sabitler import BELGE_TURLERI, FIELDS, FOTO
+from .yardimci import kucuk_resim_yolu, tr_lower
 
 
 class Veritabani:
@@ -49,9 +49,21 @@ class Veritabani:
             arac_id INTEGER REFERENCES araclar(id) ON DELETE SET NULL,
             no TEXT UNIQUE, tarih TEXT, plaka TEXT, arac TEXT, alici TEXT, bedel REAL,
             veri TEXT, pdf TEXT, olusturma TEXT)""")
+        if "tur" not in {r[1] for r in c.execute("PRAGMA table_info(sozlesmeler)")}:
+            c.execute("ALTER TABLE sozlesmeler ADD COLUMN tur TEXT NOT NULL DEFAULT 'satis'")
+        yeni_rehber = not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='musteriler'").fetchone()
+        c.execute("""CREATE TABLE IF NOT EXISTS musteriler (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ad TEXT NOT NULL, tc TEXT, tel TEXT, eposta TEXT, adres TEXT, notlar TEXT,
+            alici INTEGER NOT NULL DEFAULT 0, satici INTEGER NOT NULL DEFAULT 0,
+            olusturma TEXT, guncelleme TEXT)""")
         c.execute("CREATE INDEX IF NOT EXISTS ix_foto ON fotograflar(arac_id, sira)")
         c.execute("CREATE INDEX IF NOT EXISTS ix_masraf ON masraflar(arac_id)")
         c.commit()
+        if yeni_rehber:  # ilk açılışta mevcut alıcı / satıcıları rehbere aktar
+            for a in self.araclar():
+                self._rehbere_isle(a)
+            c.commit()
 
     def close(self):
         self.con.close()
@@ -97,6 +109,7 @@ class Veritabani:
         cur = self.con.execute(
             f"INSERT INTO araclar ({','.join(keys)}) VALUES ({','.join('?' * len(keys))})",
             [veri[k] for k in keys])
+        self._rehbere_isle(veri)
         self._commit()
         return cur.lastrowid
 
@@ -106,6 +119,7 @@ class Veritabani:
         keys = list(veri)
         self.con.execute(f"UPDATE araclar SET {','.join(k + '=?' for k in keys)} WHERE id=?",
                          [veri[k] for k in keys] + [aid])
+        self._rehbere_isle(veri)
         self._commit()
 
     def sil(self, aid):
@@ -172,12 +186,13 @@ class Veritabani:
         self._commit()
 
     # ── sözleşmeler ───────────────────────────────────────────────────
-    def sonraki_sozlesme_no(self) -> str:
+    def sonraki_sozlesme_no(self, tur="satis") -> str:
+        onek = BELGE_TURLERI[tur][1]
         yil = date.today().year
         r = self.con.execute("SELECT no FROM sozlesmeler WHERE no LIKE ? ORDER BY no DESC LIMIT 1",
-                             (f"{yil}-%",)).fetchone()
-        n = int(r[0].split("-")[1]) + 1 if r else 1
-        return f"{yil}-{n:04d}"
+                             (f"{onek}{yil}-%",)).fetchone()
+        n = int(r[0].rsplit("-", 1)[1]) + 1 if r else 1
+        return f"{onek}{yil}-{n:04d}"
 
     def sozlesme_kaydet(self, kayit: dict) -> int:
         """kayit: arac_id, no, tarih, plaka, arac, alici, bedel, veri(dict), pdf"""
@@ -198,9 +213,17 @@ class Veritabani:
         self._commit()
         return sid
 
-    def sozlesmeler(self, aid=None):
-        q = "SELECT * FROM sozlesmeler" + (" WHERE arac_id=?" if aid else "") + " ORDER BY no DESC"
-        rows = [dict(r) for r in self.con.execute(q, (aid,) if aid else ())]
+    def sozlesmeler(self, aid=None, tur=None):
+        kosul, arg = [], []
+        if aid:
+            kosul.append("arac_id=?")
+            arg.append(aid)
+        if tur:
+            kosul.append("tur=?")
+            arg.append(tur)
+        q = "SELECT * FROM sozlesmeler" + (" WHERE " + " AND ".join(kosul) if kosul else "") + \
+            " ORDER BY olusturma DESC, id DESC"
+        rows = [dict(r) for r in self.con.execute(q, arg)]
         for r in rows:
             r["veri"] = json.loads(r["veri"] or "{}")
         return rows
@@ -208,3 +231,98 @@ class Veritabani:
     def sozlesme_sil(self, sid):
         self.con.execute("DELETE FROM sozlesmeler WHERE id=?", (sid,))
         self._commit()
+
+    # ── müşteri rehberi ───────────────────────────────────────────────
+    @staticmethod
+    def _rakam(t):
+        return "".join(ch for ch in str(t or "") if ch.isdigit())
+
+    def musteriler(self):
+        return [dict(r) for r in self.con.execute("SELECT * FROM musteriler ORDER BY ad COLLATE NOCASE")]
+
+    def musteri(self, mid):
+        r = self.con.execute("SELECT * FROM musteriler WHERE id=?", (mid,)).fetchone()
+        return dict(r) if r else None
+
+    def musteri_bul(self, ad=None, tc=None, tel=None):
+        """TC → telefon → ad sırasıyla eşleşen müşteriyi döndürür."""
+        tc, tel = self._rakam(tc), self._rakam(tel)[-10:]
+        tum = self.musteriler()
+        if tc:
+            for m in tum:
+                if self._rakam(m["tc"]) == tc:
+                    return m
+        if len(tel) >= 7:
+            for m in tum:
+                if self._rakam(m["tel"])[-10:] == tel:
+                    return m
+        if ad and not tc:
+            for m in tum:
+                if tr_lower(m["ad"]).strip() == tr_lower(ad).strip() and not m["tc"]:
+                    return m
+        return None
+
+    def musteri_kaydet(self, veri: dict, mid=None) -> int:
+        alanlar = ("ad", "tc", "tel", "eposta", "adres", "notlar", "alici", "satici")
+        v = {k: veri.get(k) for k in alanlar if k in veri}
+        v["guncelleme"] = datetime.now().isoformat(timespec="seconds")
+        if mid:
+            self.con.execute(f"UPDATE musteriler SET {','.join(k + '=?' for k in v)} WHERE id=?", [*v.values(), mid])
+        else:
+            v["olusturma"] = v["guncelleme"]
+            mid = self.con.execute(f"INSERT INTO musteriler ({','.join(v)}) VALUES ({','.join('?' * len(v))})",
+                                   list(v.values())).lastrowid
+        self._commit()
+        return mid
+
+    def musteri_sil(self, mid):
+        self.con.execute("DELETE FROM musteriler WHERE id=?", (mid,))
+        self._commit()
+
+    def musteri_isle(self, ad, tc=None, tel=None, adres=None, rol="alici"):
+        """Sözleşme / satış / alış kaydında geçen kişiyi rehbere ekler veya boş bilgilerini tamamlar."""
+        if not (ad or "").strip():
+            return None
+        m = self.musteri_bul(ad, tc, tel)
+        yeni = {"ad": ad.strip(), "tc": tc, "tel": tel, "adres": adres}
+        if m:
+            guncel = {k: v for k, v in yeni.items() if v and not m.get(k)}
+            if not m.get(rol):
+                guncel[rol] = 1
+            if guncel:
+                self.con.execute(f"UPDATE musteriler SET {','.join(k + '=?' for k in guncel)}, guncelleme=? WHERE id=?",
+                                 [*guncel.values(), datetime.now().isoformat(timespec="seconds"), m["id"]])
+            return m["id"]
+        zaman = datetime.now().isoformat(timespec="seconds")
+        return self.con.execute(
+            "INSERT INTO musteriler (ad,tc,tel,adres,alici,satici,olusturma,guncelleme) VALUES (?,?,?,?,?,?,?,?)",
+            (yeni["ad"], tc, tel, adres, int(rol == "alici"), int(rol == "satici"), zaman, zaman)).lastrowid
+
+    def _rehbere_isle(self, veri: dict):
+        if veri.get("alici_ad"):
+            self.musteri_isle(veri["alici_ad"], veri.get("alici_tc"), veri.get("alici_tel"), veri.get("alici_adres"), "alici")
+        if veri.get("satici_ad"):
+            self.musteri_isle(veri["satici_ad"], veri.get("satici_tc"), veri.get("satici_tel"), veri.get("satici_adres"), "satici")
+
+    def musteri_araclari(self, m: dict):
+        """Müşterinin aldığı (alici) ve galeriye sattığı (satici) araçlar."""
+        def eslesir(ad, tc, tel):
+            if m.get("tc") and self._rakam(tc) == self._rakam(m["tc"]):
+                return True
+            t = self._rakam(m.get("tel"))[-10:]
+            if len(t) >= 7 and self._rakam(tel)[-10:] == t:
+                return True
+            return bool(ad) and not m.get("tc") and tr_lower(ad).strip() == tr_lower(m["ad"]).strip()
+        aldigi, sattigi = [], []
+        for a in self.araclar():
+            if eslesir(a.get("alici_ad"), a.get("alici_tc"), a.get("alici_tel")):
+                aldigi.append(a)
+            if eslesir(a.get("satici_ad"), a.get("satici_tc"), a.get("satici_tel")):
+                sattigi.append(a)
+        return aldigi, sattigi
+
+    # ── raporlar ──────────────────────────────────────────────────────
+    def tum_masraflar(self):
+        return [dict(r) for r in self.con.execute(
+            "SELECT m.tarih, m.aciklama, m.tutar, a.id AS arac_id, a.plaka, a.marka, a.model, a.model_yili, a.paket "
+            "FROM masraflar m JOIN araclar a ON a.id=m.arac_id ORDER BY m.tarih, m.id")]

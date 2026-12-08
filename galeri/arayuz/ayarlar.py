@@ -5,11 +5,11 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QAbstractItemView, QDoubleSpinBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
                                QLineEdit, QPlainTextEdit, QScrollArea, QSpinBox, QTableWidget, QTableWidgetItem,
                                QTabWidget, QVBoxLayout, QWidget)
 
-from ..sabitler import (GALERI_ALANLARI, OTO_YEDEK_SAKLA, R, VARSAYILAN_SOZLESME_MADDELERI, VERI, YEDEK_VARSAYILAN,
+from ..sabitler import (BELGE_TURLERI, GALERI_ALANLARI, VARSAYILAN_MADDELER, OTO_YEDEK_SAKLA, R, VERI, YEDEK_VARSAYILAN,
                         yazilabilir)
 from ..yardimci import dosya_ac, kod_normalize, kurtarma_kodu_uret, sifre_dogru, sifre_hash
 from .araclar import sayfa_basligi
@@ -194,7 +194,19 @@ class AyarlarSayfasi(QWidget):
         k.lay.addLayout(_satir("Varsayılan Özel Şartlar", self.s_ozel))
         v.addWidget(k)
         k2 = Kart(bosluk=22)
-        k2.lay.addWidget(etiket("Genel Şartlar (Sözleşme Maddeleri)", "KartBaslik"))
+        ust = QHBoxLayout()
+        ust.addWidget(etiket("Genel Şartlar (Belge Maddeleri)", "KartBaslik"))
+        ust.addStretch()
+        ust.addWidget(etiket("Belge türü", "KucukSoluk"))
+        self.s_tur = QComboBox()
+        self.s_tur.addItems([v[0] for v in BELGE_TURLERI.values()])
+        self.s_tur.setMinimumWidth(190)
+        self._tur_sira = list(BELGE_TURLERI)
+        self._aktif_tur = "satis"
+        self._maddeler = {}
+        self.s_tur.currentIndexChanged.connect(self._tur_degisti)
+        ust.addWidget(self.s_tur)
+        k2.lay.addLayout(ust)
         k2.lay.addWidget(etiket("Her satır bir madde olarak numaralandırılır. Kullanılabilir alanlar: {mahkeme}, {nusha}, "
                                 "{satici}, {alici}. Metni kendi hukuk danışmanınızın önerileriyle güncellemeniz tavsiye edilir.",
                                 "Soluk", True))
@@ -203,7 +215,7 @@ class AyarlarSayfasi(QWidget):
         k2.lay.addWidget(self.s_madde)
         h = QHBoxLayout()
         vars_ = buton("Varsayılana Dön", "geri_yukle")
-        vars_.clicked.connect(lambda: self.s_madde.setPlainText(VARSAYILAN_SOZLESME_MADDELERI))
+        vars_.clicked.connect(lambda: self.s_madde.setPlainText(VARSAYILAN_MADDELER[self._aktif_tur]))
         h.addWidget(vars_)
         h.addStretch()
         b = buton("Kaydet", "kaydet", "birincil")
@@ -212,15 +224,21 @@ class AyarlarSayfasi(QWidget):
         k2.lay.addLayout(h)
         v.addWidget(k2)
         v.addStretch()
-        self.sekme.addTab(sc, "Sözleşme Şablonu")
+        self.sekme.addTab(sc, "Belge Şablonları")
 
     def _sozlesme_kaydet(self):
         self.db.ayar_yaz("sozlesme_mahkeme", self.s_mahkeme.text().strip())
         self.db.ayar_yaz("sozlesme_nusha", self.s_nusha.value())
         self.db.ayar_yaz("sozlesme_ozel", self.s_ozel.toPlainText().strip())
-        metin = self.s_madde.toPlainText().strip()
-        self.db.ayar_yaz("sozlesme_maddeleri", "" if metin == VARSAYILAN_SOZLESME_MADDELERI.strip() else metin)
-        bildirim(self, "Sözleşme ayarları kaydedildi.")
+        self._maddeler[self._aktif_tur] = self.s_madde.toPlainText().strip()
+        for tur, metin in self._maddeler.items():
+            self.db.ayar_yaz(BELGE_TURLERI[tur][2], "" if metin == VARSAYILAN_MADDELER[tur].strip() else metin)
+        bildirim(self, "Belge ayarları kaydedildi.")
+
+    def _tur_degisti(self, i):
+        self._maddeler[self._aktif_tur] = self.s_madde.toPlainText().strip()
+        self._aktif_tur = self._tur_sira[i]
+        self.s_madde.setPlainText(self._maddeler.get(self._aktif_tur) or VARSAYILAN_MADDELER[self._aktif_tur])
 
     # ── Yedekleme ──
     def _yedekleme(self):
@@ -450,6 +468,7 @@ class AyarlarSayfasi(QWidget):
         self.s_mahkeme.setText(self.db.ayar("sozlesme_mahkeme", "") or "")
         self.s_nusha.setValue(int(self.db.ayar("sozlesme_nusha", "2") or 2))
         self.s_ozel.setPlainText(self.db.ayar("sozlesme_ozel", "") or "")
-        self.s_madde.setPlainText(self.db.ayar("sozlesme_maddeleri") or VARSAYILAN_SOZLESME_MADDELERI)
+        self._maddeler = {t: (self.db.ayar(v[2]) or VARSAYILAN_MADDELER[t]).strip() for t, v in BELGE_TURLERI.items()}
+        self.s_madde.setPlainText(self._maddeler[self._aktif_tur])
         self.g_kilit.setValue(int(float(self.db.ayar("oto_kilit", "10") or 0)))
         self.yedek_yenile()
