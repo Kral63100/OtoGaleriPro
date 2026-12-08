@@ -5,7 +5,7 @@ import json
 from datetime import date, datetime
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, QGridLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, QGridLayout, QMessageBox,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QPlainTextEdit, QScrollArea, QStackedWidget, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
@@ -194,6 +194,7 @@ class AracFormu(QDialog):
             self.w[k].textChanged.connect(self._ozet)
         self._ozet()
         self.w["plaka"].setFocus()
+        self._ilk_durum = self._durum()
 
     # ── sayfa yardımcıları ──
     def _sayfa(self, baslik, aciklama):
@@ -446,6 +447,39 @@ class AracFormu(QDialog):
             ad = "Kâr" if g("satis_fiyati") else "Beklenen kâr"
             parcalar.append(f"<span style='color:{R['soluk']}'>{ad}</span> <b style='color:{renk}'>{para(k)}{oran}</b>")
         self.l_ozet.setText("&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;".join(parcalar))
+
+    # ── kaydedilmemiş değişiklik kontrolü ──
+    def _durum(self):
+        d = []
+        for key, _, kind, _, _ in FIELDS:
+            try:
+                d.append(alan_oku(self.w[key], kind))
+            except ValueError:
+                d.append(("hatali", self.w[key].property("text")))
+        d.append(json.dumps(self.eks, sort_keys=True))
+        d.append(sorted(k for k, c in self.don.items() if c.isChecked()))
+        d.append([str(x) for x in self.fotolar.ogeler()])
+        d.append(json.dumps(self.masraflar, sort_keys=True, default=str))
+        return repr(d)
+
+    def reject(self):
+        """Vazgeç, Esc veya sağ üstteki çarpı: kaydedilmemiş bilgi varsa sor."""
+        if getattr(self, "_ilk_durum", None) is not None and self._durum() != self._ilk_durum:
+            kutu = QMessageBox(self)
+            kutu.setIcon(QMessageBox.Icon.Warning)
+            kutu.setWindowTitle("Kaydedilmemiş bilgiler")
+            kutu.setText("<b>Girdiğiniz bilgiler henüz kaydedilmedi.</b>")
+            kutu.setInformativeText("Çıkmadan önce kaydetmek ister misiniz?")
+            b_kaydet = kutu.addButton("Kaydet", QMessageBox.ButtonRole.AcceptRole)
+            b_cik = kutu.addButton("Kaydetmeden Çık", QMessageBox.ButtonRole.DestructiveRole)
+            kutu.addButton("Forma Dön", QMessageBox.ButtonRole.RejectRole)
+            kutu.setDefaultButton(b_kaydet)
+            kutu.exec()
+            if kutu.clickedButton() is b_kaydet:
+                return self.kaydet()
+            if kutu.clickedButton() is not b_cik:
+                return
+        super().reject()
 
     # ── kaydet ──
     def kaydet(self):

@@ -1,6 +1,6 @@
 ; Oto Galeri Pro - Kurulum Sihirbazi (Inno Setup 6)
 #define AppName "Oto Galeri Pro"
-#define AppVer "2.3"
+#define AppVer "2.3.1"
 #define AppExe "OtoGaleriPro.exe"
 
 [Setup]

@@ -1,4 +1,4 @@
-# Oto Galeri Pro v2.3
+# Oto Galeri Pro v2.3.1
 
 Oto galeriler için **internetsiz çalışan**, **şifre korumalı** bir Windows masaüstü programı. Araç stoğu, fotoğraflar, ekspertiz, masraf ve kâr takibi, araca özel satış sözleşmesi ve otomatik yedekleme içerir.
 
@@ -8,7 +8,7 @@ Oto galeriler için **internetsiz çalışan**, **şifre korumalı** bir Windows
 
 1. [python.org](https://www.python.org/downloads/) adresinden **Python 3.12**'yi kurun. Kurulumda **"Add Python to PATH"** kutusunu işaretleyin.
 2. Bu klasörde **`build_exe.bat`** dosyasına çift tıklayın. Inno Setup bilgisayarda yoksa script onu da otomatik kurar.
-3. İşlem bittiğinde **`Kurulum\OtoGaleriPro_Kurulum_2.3.exe`** dosyası oluşur.
+3. İşlem bittiğinde **`Kurulum\OtoGaleriPro_Kurulum_2.3.1.exe`** dosyası oluşur.
 4. Bu dosyayı istediğiniz bilgisayarda çalıştırın: **İleri → İleri → Kur**. Masaüstü ve Başlat menüsü kısayolları oluşur, program "Programlar ve Özellikler" listesinden kaldırılabilir.
 
 > **GitHub ile otomatik oluşturma:** Proje bir GitHub deposuna yüklenirse `.github/workflows/windows-kurulum.yml` dosyası kurulum dosyasını otomatik üretir (Actions → Windows Kurulum Dosyasi → Artifacts).

@@ -38,6 +38,9 @@ def main():
     if ceviri.load("qtbase_tr", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
         app.installTranslator(ceviri)
     app.setStyleSheet(qss())
+    from galeri.arayuz.ekran import EkranaSigdir
+    sigdir = EkranaSigdir(app)
+    app.installEventFilter(sigdir)   # büyük pencereler küçük ekranlara sığsın
 
     # Hata kaydı: beklenmeyen hatalar program kapanmadan kullanıcıya gösterilir
     def hata_yakala(tip, deger, iz):
