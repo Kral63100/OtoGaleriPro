@@ -1,6 +1,6 @@
 ; Oto Galeri Pro - Kurulum Sihirbazi (Inno Setup 6)
 #define AppName "Oto Galeri Pro"
-#define AppVer "2.2"
+#define AppVer "2.2.1"
 #define AppExe "OtoGaleriPro.exe"
 
 [Setup]
@@ -15,7 +15,7 @@ DisableProgramGroupPage=yes
 OutputDir=..\Kurulum
 OutputBaseFilename=OtoGaleriPro_Kurulum_{#AppVer}
 SetupIconFile=..\assets\galeri.ico
-UninstallDisplayIcon={app}\{#AppExe}
+UninstallDisplayIcon={app}\OtoGaleriPro_{#AppVer}.ico
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -32,16 +32,26 @@ Name: "masaustu"; Description: "Masaüstüne kısayol oluştur"; GroupDescriptio
 
 [Files]
 Source: "..\dist\OtoGaleriPro\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Surume ozel adli simge: Windows simge onbellegi eski resmi gosteremez
+Source: "..\assets\galeri.ico"; DestDir: "{app}"; DestName: "OtoGaleriPro_{#AppVer}.ico"; Flags: ignoreversion
 Source: "kurulu.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; DestName: "KullanimKilavuzu.txt"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\OtoGaleriPro_{#AppVer}.ico"
 Name: "{group}\Kullanım Kılavuzu"; Filename: "{app}\KullanimKilavuzu.txt"
 Name: "{group}\{#AppName} Kaldır"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: masaustu
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\OtoGaleriPro_{#AppVer}.ico"; Tasks: masaustu
+
+[InstallDelete]
+; Eski surumlerden kalan kisayol ve simgeleri temizle (yeniden olusturulur)
+Type: files; Name: "{autodesktop}\{#AppName}.lnk"
+Type: files; Name: "{group}\{#AppName}.lnk"
+Type: files; Name: "{app}\OtoGaleriPro_*.ico"
 
 [Run]
+; Windows simge onbellegini yenile
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden nowait skipifdoesntexist
 Filename: "{app}\{#AppExe}"; Description: "{#AppName} programını başlat"; Flags: nowait postinstall skipifsilent
 
 ; Not: Kaldırma işlemi verileri (%APPDATA%\OtoGaleriPro) ve yedekleri (C:\OtoGaleriYedek) SİLMEZ.
