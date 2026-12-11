@@ -24,6 +24,16 @@ jobs:
       - name: Programi derle
         run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name OtoGaleriPro --icon assets\galeri.ico --add-data "assets;assets" main.py
 
+      - name: Eski Windows 10 uyumlulugunu dogrula
+        shell: python
+        run: |
+          import glob, sys
+          dll = glob.glob("dist/OtoGaleriPro/**/Qt6Core.dll", recursive=True)[0]
+          veri = open(dll, "rb").read().lower()
+          yasak = [ad for ad in (b"icuuc.dll", b"api-ms-win-core-winrt") if ad in veri]
+          print(dll, "sorunlu bagimliliklar:", yasak or "yok")
+          sys.exit(1 if yasak else 0)
+
       - name: Inno Setup kur
         run: choco install innosetup -y --no-progress
 

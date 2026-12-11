@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Oto Galeri Pro"
-APP_VERSION = "2.3.1"
+APP_VERSION = "2.3.2"
 
 
 # ── Klasörler ─────────────────────────────────────────────────────────

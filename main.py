@@ -11,6 +11,28 @@ import traceback
 from datetime import datetime
 
 
+def _baslatma_hatasi(ex):
+    """Qt yüklenemezse (ör. desteklenmeyen Windows) anlaşılır bir Türkçe mesaj göster."""
+    surum = ""
+    try:
+        v = sys.getwindowsversion()
+        surum = f"Windows {v.major}.{v.minor} (derleme {v.build})"
+    except AttributeError:
+        pass
+    metin = ("Oto Galeri Pro bu bilgisayarda başlatılamadı.\n\n"
+             f"Bu bilgisayar: {surum or 'bilinmiyor'}\n"
+             "Gereken: Windows 10 veya Windows 11 (64 bit)\n\n"
+             "Çözüm önerileri:\n"
+             "• Windows Update ile Windows'u güncelleyin ve bilgisayarı yeniden başlatın.\n"
+             "• Programı kaldırıp en son kurulum dosyasıyla yeniden kurun.\n\n"
+             f"Teknik ayrıntı: {ex}")
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, metin, "Oto Galeri Pro", 0x10)
+    except Exception:
+        print(metin, file=sys.stderr)
+
+
 def main():
     if sys.platform.startswith("win"):
         try:  # görev çubuğunda kendi ikonumuz görünsün
@@ -19,7 +41,11 @@ def main():
         except Exception:
             pass
 
-    from PySide6.QtCore import QLibraryInfo, QLocale, QLockFile, QTranslator
+    try:
+        from PySide6.QtCore import QLibraryInfo, QLocale, QLockFile, QTranslator
+    except ImportError as ex:
+        _baslatma_hatasi(ex)
+        return
     from PySide6.QtGui import QFont, QIcon
     from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 

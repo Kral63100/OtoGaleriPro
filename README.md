@@ -1,4 +1,4 @@
-# Oto Galeri Pro v2.3.1
+# Oto Galeri Pro v2.3.2
 
 Oto galeriler için **internetsiz çalışan**, **şifre korumalı** bir Windows masaüstü programı. Araç stoğu, fotoğraflar, ekspertiz, masraf ve kâr takibi, araca özel satış sözleşmesi ve otomatik yedekleme içerir.
 
@@ -8,7 +8,7 @@ Oto galeriler için **internetsiz çalışan**, **şifre korumalı** bir Windows
 
 1. [python.org](https://www.python.org/downloads/) adresinden **Python 3.12**'yi kurun. Kurulumda **"Add Python to PATH"** kutusunu işaretleyin.
 2. Bu klasörde **`build_exe.bat`** dosyasına çift tıklayın. Inno Setup bilgisayarda yoksa script onu da otomatik kurar.
-3. İşlem bittiğinde **`Kurulum\OtoGaleriPro_Kurulum_2.3.1.exe`** dosyası oluşur.
+3. İşlem bittiğinde **`Kurulum\OtoGaleriPro_Kurulum_2.3.2.exe`** dosyası oluşur.
 4. Bu dosyayı istediğiniz bilgisayarda çalıştırın: **İleri → İleri → Kur**. Masaüstü ve Başlat menüsü kısayolları oluşur, program "Programlar ve Özellikler" listesinden kaldırılabilir.
 
 > **GitHub ile otomatik oluşturma:** Proje bir GitHub deposuna yüklenirse `.github/workflows/windows-kurulum.yml` dosyası kurulum dosyasını otomatik üretir (Actions → Windows Kurulum Dosyasi → Artifacts).
@@ -112,6 +112,7 @@ Program internete bağlanmaz. Yedeği bilgisayardaki Google Drive klasörüne ko
 
 ## 8. Teknik bilgi
 
-- **Altyapı:** Python 3.12, PySide6 (Qt 6), SQLite, Pillow.
+- **Altyapı:** Python 3.12, PySide6 6.9.3 (Qt 6), SQLite, Pillow, openpyxl.
+- **Desteklenen Windows:** Windows 10 (eski 1507–1607 / LTSB 2016 sürümleri dahil) ve Windows 11, 64 bit. Windows 7 ve 8.1 desteklenmez.
 - **Şifre güvenliği:** Şifre PBKDF2-SHA256 (240.000 tur) ve tuz ile saklanır.
 - **Veri şifrelemesi:** Yalnızca program şifrelidir. Veri dosyaları şifreli **değildir**. PC'yi Windows kullanıcı şifresiyle koruyun.

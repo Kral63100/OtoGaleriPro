@@ -1,6 +1,6 @@
 ; Oto Galeri Pro - Kurulum Sihirbazi (Inno Setup 6)
 #define AppName "Oto Galeri Pro"
-#define AppVer "2.3.1"
+#define AppVer "2.3.2"
 #define AppExe "OtoGaleriPro.exe"
 
 [Setup]
@@ -22,6 +22,8 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
+; Windows 10 (tum surumleri) ve Windows 11. Windows 7/8.1 desteklenmez (Qt 6 icin gereken d3d12.dll yok).
+MinVersion=10.0
 CloseApplications=yes
 
 [Languages]
